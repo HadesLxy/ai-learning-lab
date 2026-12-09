@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>全连接层张量形状转换 · AI Learning Lab</title>
+  <script src="../../assets/js/lab.js"></script>
+  <link rel="stylesheet" href="../../assets/css/styles.css">
+  <script src="./shapes.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">✳</span>AI Learning Lab</a>
+      <nav class="site-nav" aria-label="站点导航">
+        <a href="../../index.html#experiments">实验目录</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换为浅色主题"><span aria-hidden="true">☀</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell lab" id="main">
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span><span aria-current="page">全连接层张量形状转换</span></nav>
+    <div class="lab-intro">
+      <h1>全连接层张量形状转换</h1>
+      <p class="takeaway"><code>nn.Linear</code> 只改变最后一维，所有位置上的特征向量共用同一套参数。</p>
+      <p class="definition">全连接层对每个输入特征向量做仿射变换 <code>y = xWᵀ + b</code>。在这个三维示例里，前两维用于定位特征向量，最后一维表示向量的长度。</p>
+    </div>
+
+    <noscript><p class="hint">开启 JavaScript 后可调整参数并查看计算。</p></noscript>
+    <div class="lab-layout">
+      <form class="panel" id="shape-controls">
+        <div class="panel-heading"><h2>参数设置</h2><button class="button" type="button" data-reset>恢复默认值</button></div>
+        <div class="controls">
+          <div class="range-field"><label for="dim1">第一维大小</label><output data-value-for="dim1" for="dim1">2</output><input id="dim1" name="dim1" type="range" min="1" max="8" value="2"></div>
+          <div class="range-field"><label for="dim2">第二维大小</label><output data-value-for="dim2" for="dim2">3</output><input id="dim2" name="dim2" type="range" min="1" max="8" value="3"></div>
+          <div class="range-field"><label for="in-features">输入特征数量</label><output data-value-for="inFeatures" for="in-features">4</output><input id="in-features" name="inFeatures" type="range" min="1" max="12" value="4"></div>
+          <div class="range-field"><label for="out-features">输出特征数量</label><output data-value-for="outFeatures" for="out-features">5</output><input id="out-features" name="outFeatures" type="range" min="1" max="12" value="5"></div>
+          <label class="checkbox-field"><input name="bias" type="checkbox" checked>包含偏置</label>
+        </div>
+      </form>
+
+      <div class="lab-stack">
+        <section class="panel" aria-labelledby="tensor-flow-title">
+          <div class="panel-heading"><h2 id="tensor-flow-title">张量形状变化</h2></div>
+          <div class="tensor-flow">
+            <div class="tensor-node"><span>输入张量</span><div class="tensor-shape" id="input-shape" aria-label="输入形状 2，3，4"><span>2</span><span>3</span><span>4</span></div></div>
+            <div class="flow-operator"><code>nn.Linear</code><span aria-hidden="true">→</span></div>
+            <div class="tensor-node"><span>输出张量</span><div class="tensor-shape" id="output-shape" aria-label="输出形状 2，3，5"><span>2</span><span>3</span><span>5</span></div></div>
+          </div>
+          <div class="legend"><span><i aria-hidden="true"></i>前两维保持不变</span><span><i aria-hidden="true"></i>最后一维由全连接层转换</span></div>
+        </section>
+        <section class="panel" aria-labelledby="shape-results-title">
+          <div class="panel-heading"><h2 id="shape-results-title">实时结果</h2></div>
+          <p class="formula" id="linear-constructor">nn.Linear(in_features=4, out_features=5, bias=True)</p>
+          <dl class="readouts shape-readouts" aria-live="polite">
+            <div><dt>输入张量形状</dt><dd id="input-tuple">(2, 3, 4)</dd></div>
+            <div><dt>输出张量形状</dt><dd id="output-tuple">(2, 3, 5)</dd></div>
+            <div><dt>参与转换的特征向量</dt><dd id="vector-count">6</dd></div>
+            <div><dt>模型参数总量</dt><dd id="parameter-count">25</dd></div>
+            <div><dt>PyTorch 权重形状</dt><dd id="weight-shape">(5, 4)</dd></div>
+            <div><dt>偏置形状</dt><dd id="bias-shape">(5,)</dd></div>
+          </dl>
+        </section>
+        <section class="panel" aria-labelledby="shape-formula-title">
+          <div class="panel-heading"><h2 id="shape-formula-title">公式与计算过程</h2></div>
+          <p class="formula" id="vector-formula">特征向量数 = 2 × 3 = 6</p>
+          <p class="formula" id="parameter-formula">参数总量 = 5 × 4 + 5 = 25</p>
+          <p class="formula" id="transform-formula">对每个位置 (i, j)，y[i, j, :] = x[i, j, :] Wᵀ + b</p>
+          <p class="hint" id="sharing-note">6 个特征向量共用同一个权重矩阵和同一个偏置向量，所以增加前两维的大小只会增加计算次数。</p>
+        </section>
+      </div>
+    </div>
+    <nav class="cross-nav" aria-label="相关实验"><a class="button" href="../artificial-neuron/index.html">人工神经元计算</a><a class="button" href="../linear-matmul/index.html">全连接层矩阵乘法</a></nav>
+  </main>
+
+  <footer class="site-footer"><div class="shell footer-inner"><span>AI Learning Lab</span><a href="#main">返回顶部</a></div></footer>
+</body>
+</html>

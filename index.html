@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AI Learning Lab 是一个通过浏览器交互实验学习 AI 数学与算法原理的实验室。">
+  <title>AI Learning Lab · AI 交互式学习实验室</title>
+  <script src="./assets/js/lab.js"></script>
+  <link rel="stylesheet" href="./assets/css/styles.css">
+  <script src="./assets/js/diagrams.js" defer></script>
+  <script src="./assets/js/home.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./index.html" aria-current="page"><span class="brand-mark" aria-hidden="true">✳</span>AI Learning Lab</a>
+      <nav class="site-nav" aria-label="站点导航">
+        <a href="#experiments">实验目录</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换为浅色主题"><span aria-hidden="true">☀</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell home" id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="hero-kicker"><span aria-hidden="true"></span>交互式 AI 学习工具</p>
+        <h1 id="hero-title">AI Learning Lab</h1>
+        <p class="hero-subtitle">AI 交互式学习实验室</p>
+        <p class="hero-description">从一个神经元开始，动手调整参数，观察结果如何变化，逐步理解 AI 背后的数学与算法。</p>
+        <a class="button button-primary" href="#experiments">浏览实验</a>
+      </div>
+      <figure class="diagram-frame hero-diagram">
+        <figcaption class="diagram-bar"><span><span class="live-dot" aria-hidden="true"></span>人工神经元</span><span class="mono">z = Σ xᵢwᵢ + b</span></figcaption>
+        <div class="diagram-grid"><canvas id="hero-neuron" class="neuron-canvas" role="img" aria-label="三个输入分别乘以权重，与偏置相加，再经过激活函数得到输出。"></canvas></div>
+        <div class="diagram-caption"><span>输入特征</span><span>加权求和</span><span>激活输出</span></div>
+      </figure>
+    </section>
+
+    <section class="directory" id="experiments" aria-labelledby="directory-title">
+      <div class="section-heading">
+        <h2 id="directory-title">实验目录</h2>
+        <p>按知识分类浏览，选择一个实验开始操作。</p>
+      </div>
+      <div class="category-list" role="group" aria-label="知识分类">
+        <button type="button" data-category="math" aria-pressed="false">数学基础</button>
+        <button type="button" data-category="python" aria-pressed="false">Python / NumPy / Tensor</button>
+        <button type="button" data-category="ml" aria-pressed="false">机器学习</button>
+        <button type="button" data-category="deep-learning" aria-pressed="true">深度学习</button>
+        <button type="button" data-category="nlp" aria-pressed="false">自然语言处理（NLP）</button>
+        <button type="button" data-category="llm" aria-pressed="false">大语言模型（LLM）</button>
+        <button type="button" data-category="rag" aria-pressed="false">RAG</button>
+        <button type="button" data-category="agent" aria-pressed="false">Agent</button>
+      </div>
+
+      <div class="category-heading"><h3 id="category-title">深度学习</h3><span id="category-count" role="status">3 个实验</span></div>
+      <div class="experiment-grid" id="experiment-grid">
+        <a class="experiment-card" data-experiment="deep-learning" href="./experiments/artificial-neuron/index.html">
+          <div class="card-visual preview-neuron" aria-hidden="true">
+            <span class="preview-inputs"><i>x₁</i><i>x₂</i><i>x₃</i></span><span class="preview-join"></span><span class="preview-sum">Σ</span><span class="preview-wire"></span><span class="preview-output">ƒ(z)</span>
+          </div>
+          <div class="card-body"><h4>人工神经元计算</h4><p>调整输入、权重和偏置，观察加权求和与激活输出。</p><span class="card-action">打开实验</span></div>
+        </a>
+        <a class="experiment-card" data-experiment="deep-learning" href="./experiments/linear-shapes/index.html">
+          <div class="card-visual preview-shapes" aria-hidden="true">
+            <span class="preview-shape">2 × 3 × <b>4</b></span><span class="preview-wire"></span><span class="preview-shape">2 × 3 × <b>5</b></span>
+          </div>
+          <div class="card-body"><h4>全连接层张量形状转换</h4><p>调整四个维度，观察 nn.Linear 如何变换最后一维。</p><span class="card-action">打开实验</span></div>
+        </a>
+        <a class="experiment-card" data-experiment="deep-learning" href="./experiments/linear-matmul/index.html">
+          <div class="card-visual preview-matmul" aria-hidden="true">
+            <span class="preview-matrix preview-row"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>×</span><span class="preview-matrix preview-column"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>=</span><span class="preview-matrix preview-cell"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="card-body"><h4>全连接层矩阵乘法</h4><p>逐个计算输出元素，看懂行乘列和 PyTorch 的权重布局。</p><span class="card-action">打开实验</span></div>
+        </a>
+      </div>
+      <div id="empty-category" class="empty-state" hidden>这个分类暂未添加实验。</div>
+      <noscript><p class="hint">开启 JavaScript 后可切换分类和操作实验。</p></noscript>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="shell footer-inner"><span>AI Learning Lab</span><a href="#main">返回顶部</a></div></footer>
+</body>
+</html>

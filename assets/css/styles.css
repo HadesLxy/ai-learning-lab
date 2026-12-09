@@ -1,0 +1,224 @@
+/* 主题变量由页面、组件和画布共用。 */
+:root {
+  color-scheme: dark;
+  --bg: #0c101a;
+  --surface: #121a28;
+  --surface-raised: #172233;
+  --canvas: #101827;
+  --text: #f0f4fb;
+  --muted: #aab8cd;
+  --border: #2a394e;
+  --grid: #223047;
+  --accent: #59e3c1;
+  --accent-ink: #08251d;
+  --accent-soft: #183b3b;
+  --blue: #9cbcff;
+  --blue-soft: #243553;
+  --violet: #cfb4ff;
+  --violet-soft: #34274e;
+  --invalid: #ffacb5;
+  --radius: 1rem;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: Inter, "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f7fa;
+  --surface: #fff;
+  --surface-raised: #edf3f8;
+  --canvas: #eaf2f8;
+  --text: #14223a;
+  --muted: #465c73;
+  --border: #c8d5e3;
+  --grid: #dce6ef;
+  --accent: #087660;
+  --accent-ink: #fff;
+  --accent-soft: #def5ed;
+  --blue: #365da1;
+  --blue-soft: #dce8ff;
+  --violet: #6848a0;
+  --violet-soft: #eee4fc;
+  --invalid: #a92443;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.65; }
+a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+h1, h2, h3, h4, p, figure { margin: 0; }
+h1, h2, h3, h4 { line-height: 1.25; }
+code, .mono, .formula { font-family: var(--mono); }
+code { overflow-wrap: anywhere; }
+sub, sup { line-height: 0; }
+
+.shell { width: min(100% - 3rem, 74rem); margin-inline: auto; }
+.skip-link { position: fixed; z-index: 5; top: .5rem; left: .5rem; padding: .7rem 1rem; border-radius: .5rem; color: var(--accent-ink); background: var(--accent); transform: translateY(-150%); }
+.skip-link:focus { transform: none; }
+.site-header { border-block-end: 1px solid var(--border); }
+.header-inner, .footer-inner, .site-nav { display: flex; align-items: center; gap: 1rem; }
+.header-inner, .footer-inner { justify-content: space-between; min-height: 4.5rem; }
+.brand { display: inline-flex; align-items: center; gap: .65rem; font-weight: 720; letter-spacing: -.02em; white-space: nowrap; }
+.brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; background: var(--accent); color: var(--accent-ink); border-radius: .6rem; font-size: 1.35rem; }
+.site-nav { color: var(--muted); font-size: .875rem; }
+.site-nav a:hover, .footer-inner a:hover { color: var(--accent); }
+.theme-toggle { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: .65rem; font-size: 1.2rem; line-height: 1; }
+.theme-toggle:hover, .button:not(:disabled):hover { border-color: var(--accent); }
+.site-footer { margin-top: 4rem; border-block-start: 1px solid var(--border); }
+.footer-inner { color: var(--muted); font-size: .875rem; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .55rem .95rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface-raised); font-size: .875rem; font-weight: 700; text-align: center; }
+.button-primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.button-primary:hover { filter: brightness(.93); }
+.button:disabled { opacity: .45; cursor: default; }
+.hint, .definition { color: var(--muted); }
+.hint { font-size: .875rem; }
+
+/* 首页用简化的计算示意图标识三种实验。 */
+.hero { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: clamp(2rem, 6vw, 5rem); padding-block: clamp(2.4rem, 4vw, 3.65rem); }
+.hero-kicker { display: flex; align-items: center; gap: .55rem; margin-bottom: 1rem; color: var(--accent); font-size: .875rem; font-weight: 700; }
+.hero-kicker span { width: 1.15rem; height: 2px; background: currentColor; }
+.hero h1 { font-size: clamp(2.6rem, 5.45vw, 4.8rem); letter-spacing: -.065em; line-height: 1.03; }
+.hero-subtitle { margin-top: .75rem; font-size: clamp(1.25rem, 2.5vw, 1.85rem); font-weight: 650; letter-spacing: .03em; }
+.hero-description { max-width: 29rem; margin-block: .9rem 1.6rem; color: var(--muted); }
+.hero .button { padding-inline: 1.3rem; }
+.diagram-frame { min-width: 0; overflow: hidden; background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); }
+.diagram-bar, .diagram-caption { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .75rem 1rem; color: var(--muted); font-size: .875rem; }
+.diagram-bar { border-bottom: 1px solid var(--border); background: var(--surface); }
+.diagram-bar > :first-child { display: inline-flex; align-items: center; gap: .55rem; color: var(--text); font-weight: 650; }
+.live-dot { width: .5rem; height: .5rem; flex: 0 0 .5rem; border-radius: 50%; background: var(--accent); }
+.diagram-grid, .card-visual, .tensor-flow { background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 15px 15px; }
+.neuron-canvas { display: block; width: 100%; aspect-ratio: 2.22; }
+.diagram-caption { border-top: 1px solid var(--border); background: var(--surface); text-align: center; }
+.hero-diagram { box-shadow: 0 12px 52px color-mix(in srgb, var(--accent) 8%, transparent); }
+.directory { padding-top: 1.7rem; border-top: 1px solid var(--border); scroll-margin-top: 1rem; }
+.section-heading h2 { font-size: clamp(1.6rem, 3vw, 2rem); }
+.section-heading p { margin-top: .45rem; color: var(--muted); }
+.category-list { display: flex; flex-wrap: wrap; gap: .55rem; margin-block: 1.3rem 1.7rem; }
+.category-list button { min-height: 2.75rem; padding: .4rem .8rem; background: var(--surface); color: var(--muted); border: 1px solid var(--border); border-radius: .55rem; font-size: .875rem; }
+.category-list button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 650; }
+.category-list button:hover { border-color: var(--accent); }
+.category-heading { display: flex; align-items: center; gap: .75rem; margin-bottom: .85rem; }
+.category-heading h3 { font-size: 1.15rem; }
+.category-heading span { color: var(--muted); font-size: .875rem; }
+.experiment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.experiment-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: border-color .15s, transform .15s; }
+.experiment-card:hover { border-color: var(--accent); transform: translateY(-3px); }
+.card-visual { display: flex; min-height: 7rem; align-items: center; justify-content: center; gap: .8rem; padding: .75rem; border-bottom: 1px solid var(--border); background-color: var(--canvas); font-family: var(--mono); }
+.card-body { display: flex; flex: 1; flex-direction: column; gap: .55rem; padding: 1.05rem 1.15rem; }
+.card-body h4 { font-size: 1.12rem; }
+.card-body p { flex: 1; color: var(--muted); font-size: .94rem; }
+.card-action { margin-top: .3rem; color: var(--accent); font-size: .875rem; font-weight: 700; }
+.preview-neuron { gap: 0; }
+.preview-inputs { display: grid; gap: .2rem; }
+.preview-inputs i, .preview-sum, .preview-output { display: grid; place-items: center; min-width: 1.6rem; height: 1.6rem; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 50%; color: var(--accent); font-size: .875rem; font-style: normal; }
+.preview-sum { width: 2.6rem; height: 2.6rem; font-size: 1.3rem; }
+.preview-output { min-width: 3rem; height: 1.85rem; border-color: var(--violet); background: var(--violet-soft); color: var(--violet); border-radius: .4rem; }
+.preview-join { width: 2.4rem; height: 3.6rem; background: linear-gradient(30deg, transparent 48%, var(--accent) 49% 51%, transparent 52%) top / 100% 50% no-repeat, linear-gradient(-30deg, transparent 48%, var(--accent) 49% 51%, transparent 52%) bottom / 100% 50% no-repeat, linear-gradient(var(--accent), var(--accent)) center / 100% 1px no-repeat; }
+.preview-wire { width: 1.55rem; height: 1px; background: currentColor; color: var(--muted); }
+.preview-shape { padding: .35rem .45rem; background: var(--blue-soft); border: 1px solid var(--blue); border-radius: .35rem; color: var(--blue); box-shadow: 3px 3px 0 var(--canvas), 4px 4px 0 var(--blue); font-size: .875rem; white-space: nowrap; }
+.preview-shape b { color: var(--accent); }
+.preview-matrix { display: grid; gap: .2rem; grid-template-columns: repeat(2, .8rem); padding: .28rem; border-inline: 1px solid var(--muted); border-radius: .25rem; }
+.preview-row { grid-template-columns: repeat(3, .8rem); }
+.preview-matrix i { aspect-ratio: 1; background: var(--surface-raised); border: 1px solid var(--border); border-radius: .16rem; }
+.preview-row i:nth-child(-n+3), .preview-column i:nth-child(odd), .preview-cell i:first-child { background: var(--violet-soft); border-color: var(--violet); }
+.empty-state { padding: 2rem; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--surface); color: var(--muted); }
+
+/* 各实验共用页面布局、输入控件、公式区和读数。 */
+.lab { padding-top: clamp(1.6rem, 4vw, 2.8rem); }
+.breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--muted); font-size: .875rem; }
+.breadcrumbs a:hover { color: var(--accent); }
+.lab-intro { margin-block: 1.05rem 1.6rem; }
+.lab-intro h1 { font-size: clamp(1.95rem, 4vw, 3.4rem); letter-spacing: -.045em; }
+.takeaway { margin-block: .65rem .45rem; color: var(--accent); font-size: clamp(1.05rem, 2vw, 1.3rem); font-weight: 700; }
+.definition { max-width: 55rem; }
+.lab-layout { display: grid; grid-template-columns: minmax(16rem, .82fr) minmax(0, 1.8fr); gap: 1rem; align-items: start; }
+.lab-stack { display: grid; min-width: 0; gap: 1rem; }
+.panel { min-width: 0; padding: clamp(1rem, 2.2vw, 1.4rem); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.panel h2 { font-size: 1.15rem; }
+.panel h3 { font-size: 1rem; }
+.panel-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem; margin-bottom: 1rem; }
+.controls { display: grid; gap: .85rem; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 650; }
+.range-group { display: grid; gap: .5rem; padding-top: .35rem; }
+.range-field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .2rem .5rem; font-size: .875rem; }
+.range-field output { min-width: 3rem; padding: .05rem .3rem; text-align: right; border-radius: .35rem; background: var(--accent-soft); color: var(--accent); font-family: var(--mono); }
+.range-field input { grid-column: 1 / -1; width: 100%; min-height: 1.55rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.select-field { display: grid; gap: .35rem; }
+.select-wrap { position: relative; }
+.select-wrap::after { position: absolute; top: 45%; right: .95rem; width: .5rem; height: .5rem; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); content: ""; pointer-events: none; }
+select { width: 100%; min-height: 2.75rem; padding: .4rem 2rem .4rem .7rem; appearance: none; border: 1px solid var(--border); border-radius: .55rem; background: var(--surface-raised); }
+.checkbox-field { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; cursor: pointer; }
+.checkbox-field input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+.formula { padding: .65rem .8rem; overflow-wrap: anywhere; border-left: 2px solid var(--accent); border-radius: 0 .4rem .4rem 0; background: var(--canvas); font-size: .95rem; }
+.formula + .formula, .formula + .hint, .formula + .definition { margin-top: .65rem; }
+.readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: 0; }
+.readouts div { min-width: 0; padding: .65rem .75rem; background: var(--surface-raised); border: 1px solid var(--border); border-radius: .65rem; }
+.readouts dt { color: var(--muted); font-size: .875rem; }
+.readouts dd { margin: .2rem 0 0; color: var(--accent); font-family: var(--mono); font-size: 1.16rem; font-weight: 700; overflow-wrap: anywhere; }
+.shape-readouts { margin-top: .75rem; }
+.cross-nav { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.2rem; }
+
+/* 张量示意图用相同颜色区分保留维度与变化维度。 */
+.tensor-flow { display: grid; grid-template-columns: 1fr auto 1fr; place-items: center; gap: .7rem; padding: 1.25rem .7rem; background-color: var(--canvas); border: 1px solid var(--border); border-radius: .75rem; text-align: center; }
+.tensor-node { display: grid; justify-items: center; gap: .55rem; min-width: 0; font-size: .875rem; }
+.tensor-shape { display: flex; align-items: center; gap: .2rem; padding: .45rem; background: var(--blue-soft); border: 1px solid var(--blue); border-radius: .4rem; box-shadow: 3px 3px 0 var(--canvas), 4px 4px 0 var(--blue); font-family: var(--mono); }
+.tensor-shape span { padding: .1rem .24rem; border-radius: .22rem; color: var(--blue); }
+.tensor-shape span:last-child { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.flow-operator { display: grid; color: var(--muted); font-size: .875rem; }
+.flow-operator span { line-height: 1; color: var(--accent); font-size: 1.5rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .75rem; color: var(--muted); font-size: .875rem; }
+.legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.legend i { display: inline-block; width: .8rem; height: .8rem; background: var(--blue-soft); border: 1px solid var(--blue); border-radius: .22rem; }
+.legend span:nth-child(2) i { background: var(--accent-soft); border-color: var(--accent); }
+.legend span:nth-child(3) i { background: var(--violet-soft); border-color: var(--violet); }
+
+/* 矩阵单元格使用真实输入框和按钮，支持键盘编辑与选步。 */
+.matrix-lab { grid-template-columns: minmax(19rem, 1fr) minmax(0, 1.45fr); }
+.matrix-editor, .matrix-results { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; }
+.matrix-piece { display: grid; min-width: 0; gap: .4rem; }
+.matrix-piece h3 { font-size: .9rem; }
+.matrix { display: grid; grid-template-columns: repeat(var(--cols), minmax(2.75rem, 3.5rem)); gap: .28rem; width: fit-content; max-width: 100%; padding: .25rem .4rem; border-inline: 2px solid var(--border); border-radius: .4rem; }
+.matrix-cell { display: grid; place-items: center; width: 100%; min-width: 0; height: 2.75rem; padding: .12rem .18rem; text-align: center; font-family: var(--mono); font-size: .875rem; background: var(--surface-raised); border: 1px solid var(--border); border-radius: .35rem; }
+.matrix-cell[type="number"] { appearance: textfield; }
+.matrix-cell::-webkit-inner-spin-button, .matrix-cell::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.matrix-cell[data-mark="input"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+.matrix-cell[data-mark="weight"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.matrix-cell[data-mark="result"] { background: var(--violet-soft); border-color: var(--violet); color: var(--violet); }
+.matrix-cell[aria-invalid="true"] { border-color: var(--invalid); color: var(--invalid); }
+button.matrix-cell:hover { border-color: var(--violet); }
+.matrix-editor + .hint { margin-top: .75rem; }
+.step-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.step-controls span { color: var(--muted); font-size: .875rem; }
+.step-detail { margin-bottom: .65rem; color: var(--muted); }
+
+@media (max-width: 58rem) {
+  .hero { gap: 1.5rem; }
+  .experiment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 44rem) {
+  .shell { width: calc(100% - 2rem); }
+  .hero, .lab-layout, .matrix-lab { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-block: 2.4rem; }
+  .hero-diagram { max-width: 34rem; }
+  .header-inner, .footer-inner { min-height: 3.8rem; }
+  .site-nav { gap: .55rem; }
+}
+
+@media (max-width: 33rem) {
+  .experiment-grid { grid-template-columns: minmax(0, 1fr); }
+  .tensor-flow { gap: .35rem; padding-inline: .45rem; }
+  .tensor-shape { gap: .05rem; padding: .25rem; }
+  .diagram-bar, .diagram-caption { padding-inline: .65rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .experiment-card { transition: none; }
+}

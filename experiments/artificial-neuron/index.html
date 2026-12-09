@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人工神经元计算 · AI Learning Lab</title>
+  <script src="../../assets/js/lab.js"></script>
+  <link rel="stylesheet" href="../../assets/css/styles.css">
+  <script src="../../assets/js/diagrams.js" defer></script>
+  <script src="./neuron.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">✳</span>AI Learning Lab</a>
+      <nav class="site-nav" aria-label="站点导航">
+        <a href="../../index.html#experiments">实验目录</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换为浅色主题"><span aria-hidden="true">☀</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell lab" id="main">
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span><span aria-current="page">人工神经元计算</span></nav>
+    <div class="lab-intro">
+      <h1>人工神经元计算</h1>
+      <p class="takeaway">每个输入先乘以对应的权重，再把乘积与偏置相加，最后交给激活函数。</p>
+      <p class="definition">人工神经元接收输入向量 <var>x</var>，用权重向量 <var>w</var> 和标量偏置 <var>b</var> 计算预激活值 <var>z</var>，再用激活函数 <var>f</var> 得到输出 <var>y</var>。</p>
+    </div>
+
+    <noscript><p class="hint">开启 JavaScript 后可调整参数并查看计算。</p></noscript>
+    <div class="lab-layout">
+      <form class="panel" id="neuron-controls">
+        <div class="panel-heading"><h2>参数设置</h2><button class="button" type="button" data-reset>恢复默认值</button></div>
+        <div class="controls">
+          <fieldset><legend>输入特征</legend><div class="range-group">
+            <div class="range-field"><label for="x1">输入 x₁</label><output data-value-for="x1" for="x1">1</output><input id="x1" name="x1" type="range" min="-5" max="5" step="0.1" value="1"></div>
+            <div class="range-field"><label for="x2">输入 x₂</label><output data-value-for="x2" for="x2">2</output><input id="x2" name="x2" type="range" min="-5" max="5" step="0.1" value="2"></div>
+            <div class="range-field"><label for="x3">输入 x₃</label><output data-value-for="x3" for="x3">−1</output><input id="x3" name="x3" type="range" min="-5" max="5" step="0.1" value="-1"></div>
+          </div></fieldset>
+          <fieldset><legend>权重</legend><div class="range-group">
+            <div class="range-field"><label for="w1">权重 w₁</label><output data-value-for="w1" for="w1">0.5</output><input id="w1" name="w1" type="range" min="-5" max="5" step="0.1" value="0.5"></div>
+            <div class="range-field"><label for="w2">权重 w₂</label><output data-value-for="w2" for="w2">1</output><input id="w2" name="w2" type="range" min="-5" max="5" step="0.1" value="1"></div>
+            <div class="range-field"><label for="w3">权重 w₃</label><output data-value-for="w3" for="w3">−0.5</output><input id="w3" name="w3" type="range" min="-5" max="5" step="0.1" value="-0.5"></div>
+          </div></fieldset>
+          <div class="range-field"><label for="bias">偏置 b</label><output data-value-for="bias" for="bias">−0.5</output><input id="bias" name="bias" type="range" min="-5" max="5" step="0.1" value="-0.5"></div>
+          <div class="select-field">
+            <label for="activation">激活函数</label>
+            <div class="select-wrap"><select id="activation" name="activation">
+              <option value="relu">ReLU</option><option value="sigmoid">Sigmoid</option><option value="tanh">Tanh</option><option value="identity">恒等函数</option>
+            </select></div>
+          </div>
+        </div>
+      </form>
+
+      <div class="lab-stack">
+        <figure class="diagram-frame" aria-labelledby="neuron-figure-title">
+          <figcaption class="diagram-bar" id="neuron-figure-title"><span><span class="live-dot" aria-hidden="true"></span>神经元结构</span><span class="mono">x → z → y</span></figcaption>
+          <div class="diagram-grid"><canvas class="neuron-canvas" id="neuron-diagram" role="img" aria-label="输入分别乘以权重，经加偏置求和和激活后输出。具体数值见下方计算过程。"></canvas></div>
+          <div class="diagram-caption"><span>输入特征</span><span>加权求和</span><span>激活输出</span></div>
+        </figure>
+        <section class="panel" aria-labelledby="neuron-results-title">
+          <div class="panel-heading"><h2 id="neuron-results-title">实时结果</h2></div>
+          <dl class="readouts" aria-live="polite"><div><dt>预激活值 z</dt><dd id="neuron-sum">2.5</dd></div><div><dt>激活输出 y</dt><dd id="neuron-output">2.5</dd></div></dl>
+        </section>
+        <section class="panel" aria-labelledby="neuron-formula-title">
+          <div class="panel-heading"><h2 id="neuron-formula-title">公式与计算过程</h2></div>
+          <p class="formula">z = x₁w₁ + x₂w₂ + x₃w₃ + b</p>
+          <p class="formula" id="neuron-calculation">z = 1 × 0.5 + 2 × 1 + (−1) × (−0.5) − 0.5 = 2.5</p>
+          <p class="formula" id="activation-calculation">y = max(0, z) = max(0, 2.5) = 2.5</p>
+          <p class="hint" id="activation-description">ReLU 保留正数，将负数和零映射为 0。</p>
+        </section>
+      </div>
+    </div>
+    <nav class="cross-nav" aria-label="相关实验"><a class="button" href="../linear-shapes/index.html">全连接层张量形状转换</a><a class="button" href="../linear-matmul/index.html">全连接层矩阵乘法</a></nav>
+  </main>
+
+  <footer class="site-footer"><div class="shell footer-inner"><span>AI Learning Lab</span><a href="#main">返回顶部</a></div></footer>
+</body>
+</html>

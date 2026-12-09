@@ -1,0 +1,87 @@
+(() => {
+  'use strict';
+
+  const root = document.documentElement;
+  const themeKey = 'ai-learning-lab-theme';
+  const lightPreference = matchMedia('(prefers-color-scheme: light)');
+  let selectedTheme;
+
+  try {
+    const savedTheme = localStorage.getItem(themeKey);
+    if (savedTheme === 'light' || savedTheme === 'dark') selectedTheme = savedTheme;
+  } catch {
+    // 禁用存储时仍允许在当前页面切换主题。
+  }
+
+  function applyTheme(theme) {
+    root.dataset.theme = theme;
+    const toggle = document.querySelector('[data-theme-toggle]');
+    if (toggle) {
+      const dark = theme === 'dark';
+      const label = dark ? '切换为浅色主题' : '切换为深色主题';
+      toggle.setAttribute('aria-label', label);
+      toggle.title = label;
+      toggle.firstElementChild.textContent = dark ? '☀' : '☾';
+    }
+    document.dispatchEvent(new Event('lab-theme-change'));
+  }
+
+  function systemTheme() {
+    return lightPreference.matches ? 'light' : 'dark';
+  }
+
+  // 在加载样式前设置主题，避免出现瞬间的主题闪烁。
+  applyTheme(selectedTheme ?? systemTheme());
+  document.addEventListener('DOMContentLoaded', () => {
+    applyTheme(root.dataset.theme);
+    document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
+      selectedTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(selectedTheme);
+      try {
+        localStorage.setItem(themeKey, selectedTheme);
+      } catch {
+        // 有些浏览器会限制 file:// 页面保存偏好。
+      }
+    });
+  });
+  lightPreference.addEventListener('change', () => {
+    if (!selectedTheme) applyTheme(systemTheme());
+  });
+
+  const decimal = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6, useGrouping: false });
+
+  function format(value) {
+    return decimal.format(Math.abs(value) < 0.0000005 ? 0 : value).replace('-', '−');
+  }
+
+  function factor(value) {
+    return value < 0 ? `(${format(value)})` : format(value);
+  }
+
+  function addBias(expression, bias) {
+    return `${expression} ${bias < 0 ? '−' : '+'} ${format(Math.abs(bias))}`;
+  }
+
+  function dot(vector, weights) {
+    return vector.reduce((sum, value, index) => sum + value * weights[index], 0);
+  }
+
+  function bindControls(form, render) {
+    function update() {
+      for (const output of form.querySelectorAll('[data-value-for]')) {
+        output.value = format(form.elements[output.dataset.valueFor].valueAsNumber);
+      }
+      render();
+    }
+
+    form.addEventListener('input', update);
+    form.addEventListener('submit', (event) => event.preventDefault());
+    form.querySelector('[data-reset]').addEventListener('click', () => {
+      form.reset();
+      update();
+    });
+    update();
+  }
+
+  window.Lab = { format, factor, addBias, dot, bindControls };
+})();
