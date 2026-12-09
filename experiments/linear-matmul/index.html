@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>全连接层矩阵乘法 · AI Learning Lab</title>
+  <title>全连接层前向传播 · AI Learning Lab</title>
   <script src="../../assets/js/lab.js"></script>
   <link rel="stylesheet" href="../../assets/css/styles.css">
   <script src="./matmul.js" defer></script>
@@ -21,49 +21,92 @@
   </header>
 
   <main class="shell lab" id="main">
-    <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span><span aria-current="page">全连接层矩阵乘法</span></nav>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span><span aria-current="page">全连接层前向传播</span></nav>
     <div class="lab-intro">
-      <h1>全连接层矩阵乘法</h1>
-      <p class="takeaway">每个输出元素取输入的一行、理论权重的一列做点积，再加上该列对应的偏置。</p>
-      <p class="definition">在 <code>Y = XA + b</code> 中，输入矩阵 <var>X</var> 每行是一个样本，理论权重 <var>A</var> 每列负责一个输出特征。偏置向量 <var>b</var> 按列加到每个样本的输出上。</p>
+      <h1>全连接层前向传播</h1>
+      <p class="takeaway">每个输出神经元都读取全部输入，乘上自己的权重，再把乘积和偏置相加。</p>
+      <p class="definition"><code>nn.Linear(2, 3)</code> 将两个输入特征映射为三个输出特征。PyTorch 为每个输出存一行权重，计算 <code>Y = XWᵀ + b</code>。</p>
     </div>
 
-    <noscript><p class="hint">开启 JavaScript 后可编辑矩阵和查看计算步骤。</p></noscript>
+    <noscript><p class="hint">开启 JavaScript 后可编辑参数和查看计算步骤。</p></noscript>
     <div class="lab-layout matrix-lab">
-      <form class="panel" id="matrix-controls">
-        <div class="panel-heading"><h2>编辑输入与参数</h2><button class="button" type="button" data-reset>恢复默认值</button></div>
-        <div class="matrix-editor">
-          <fieldset class="matrix-piece"><legend>输入 X <span class="hint">（2 × 3）</span></legend><div class="matrix" id="matrix-x"></div></fieldset>
-          <fieldset class="matrix-piece"><legend>理论权重 A <span class="hint">（3 × 2）</span></legend><div class="matrix" id="matrix-a"></div></fieldset>
-          <fieldset class="matrix-piece"><legend>偏置 b <span class="hint">（2 个元素）</span></legend><div class="matrix" id="matrix-b"></div></fieldset>
-        </div>
-        <p class="hint">每项支持 −10 到 10，步长为 0.1。输入无效时保留上一次有效值。</p>
-      </form>
+      <div class="lab-stack">
+        <form class="panel" id="matrix-controls">
+          <div class="panel-heading"><h2>编辑输入与参数</h2><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="forward-modes" role="group" aria-label="输入演示模式">
+            <button class="button" type="button" data-mode="single" aria-pressed="true">单条数据</button>
+            <button class="button" type="button" data-mode="batch" aria-pressed="false">批量数据</button>
+            <button class="button" type="button" data-mode="tensor" aria-pressed="false">三维张量</button>
+          </div>
+          <fieldset class="matrix-piece forward-input"><legend>输入 X <span class="hint" id="matrix-x-shape">(2,)</span></legend><div class="matrix matrix-vectors" id="matrix-x"></div></fieldset>
+          <div class="matrix-editor">
+            <fieldset class="matrix-piece"><legend>PyTorch 权重 W <span class="hint">(3, 2)</span></legend><div class="matrix" id="matrix-w"></div></fieldset>
+            <fieldset class="matrix-piece"><legend>偏置 b <span class="hint">(3,)</span></legend><div class="matrix" id="matrix-b"></div></fieldset>
+          </div>
+          <p class="hint">每项支持 −10 到 10，步长为 0.1。输入无效时保留上一次有效值。</p>
+        </form>
+        <section class="panel" aria-labelledby="forward-shapes-title">
+          <div class="panel-heading"><h2 id="forward-shapes-title">输入与输出形状</h2></div>
+          <div class="tensor-flow">
+            <div class="tensor-node"><span>输入 X</span><div class="tensor-shape" id="forward-input-shape"><span>2</span></div><code id="forward-input-tuple">(2,)</code></div>
+            <div class="flow-operator"><code>nn.Linear</code><span aria-hidden="true">→</span></div>
+            <div class="tensor-node"><span>输出 Y</span><div class="tensor-shape" id="forward-output-shape"><span>3</span></div><code id="forward-output-tuple">(3,)</code></div>
+          </div>
+          <p class="hint forward-note" id="forward-sharing-note" role="status">1 个输入向量，最后一维由 2 变为 3。</p>
+        </section>
+      </div>
 
       <div class="lab-stack">
-        <section class="panel" aria-labelledby="matrix-results-title">
-          <div class="panel-heading"><h2 id="matrix-results-title">实时输出与权重</h2></div>
-          <div class="matrix-results">
-            <div class="matrix-piece"><h3 id="matrix-y-label">输出 Y <span class="hint">（2 × 2）</span></h3><div class="matrix" id="matrix-y" role="group" aria-labelledby="matrix-y-label"></div></div>
-            <div class="matrix-piece"><h3 id="matrix-w-label">PyTorch 权重 W <span class="hint">（2 × 3）</span></h3><div class="matrix" id="matrix-w" role="group" aria-labelledby="matrix-w-label"></div></div>
+        <section class="panel" aria-labelledby="forward-network-title">
+          <div class="panel-heading"><h2 id="forward-network-title">全连接结构</h2><span class="hint" id="network-position">单条数据</span></div>
+          <div class="forward-network diagram-grid" id="forward-network" role="group" aria-label="两个输入神经元和三个输出神经元，共六条连接">
+            <canvas aria-hidden="true"></canvas>
+            <div class="network-nodes" id="network-inputs">
+              <span class="network-node" data-mark="input">x₁ = 2</span>
+              <span class="network-node" data-mark="input">x₂ = 3</span>
+            </div>
+            <div class="network-nodes" id="network-outputs">
+              <button type="button" class="network-node" data-mark="result" aria-pressed="true"><span>y₁ = 8.1</span><small>b₁ = 0.1</small></button>
+              <button type="button" class="network-node" aria-pressed="false"><span>y₂ = 18.2</span><small>b₂ = 0.2</small></button>
+              <button type="button" class="network-node" aria-pressed="false"><span>y₃ = 28.3</span><small>b₃ = 0.3</small></button>
+            </div>
           </div>
-          <div class="legend"><span><i aria-hidden="true"></i>所选输入行</span><span><i aria-hidden="true"></i>权重与偏置</span><span><i aria-hidden="true"></i>当前输出元素</span></div>
-          <p class="hint">点击任一输出元素，可查看对应的计算。</p>
+          <div class="legend"><span><i aria-hidden="true"></i>参与计算的输入</span><span><i aria-hidden="true"></i>所选输出的权重与偏置</span><span><i aria-hidden="true"></i>当前输出神经元</span></div>
+        </section>
+        <section class="panel" aria-labelledby="matrix-results-title">
+          <div class="panel-heading"><h2 id="matrix-results-title">实时输出 Y</h2><code class="hint" id="matrix-y-shape">(3,)</code></div>
+          <div class="matrix matrix-vectors" id="matrix-y" role="group" aria-labelledby="matrix-results-title"></div>
+          <p class="hint forward-note">选择任一输出值，可查看它对应的输入向量和计算步骤。</p>
         </section>
         <section class="panel" aria-labelledby="matrix-step-title">
           <div class="panel-heading"><h2 id="matrix-step-title">逐步计算</h2></div>
-          <div class="step-controls"><button class="button" type="button" id="previous-step">上一步</button><button class="button" type="button" id="next-step">下一步</button><span id="step-position" role="status">第 1 步 / 共 4 步</span></div>
-          <p class="step-detail" id="step-detail">取 X 的第 1 行、A 的第 1 列和偏置 b[1]。</p>
-          <p class="formula">Y[i, j] = Σₖ X[i, k] A[k, j] + b[j]</p>
-          <p class="formula" id="step-formula" aria-live="polite">Y[1, 1] = 1 × 1 + 2 × 2 + (−1) × 0.5 + 0.5 = 5</p>
-          <p class="hint">公式和单元格标注的行列编号从 1 开始。</p>
-        </section>
-        <section class="panel" aria-labelledby="weight-layout-title">
-          <div class="panel-heading"><h2 id="weight-layout-title">理论权重与 PyTorch 权重</h2></div>
-          <p class="formula">A: (in_features, out_features)<br>W = Aᵀ: (out_features, in_features)<br>Y = XA + b = XWᵀ + b</p>
-          <p class="definition">理论矩阵 A 的第 j 列对应 PyTorch 权重 W 的第 j 行，因此两边高亮的是同一组权重。</p>
+          <div class="step-controls"><button class="button" type="button" id="previous-step">上一个输出</button><button class="button" type="button" id="next-step">下一个输出</button><span id="step-position" role="status">第 1 项 / 共 3 项</span></div>
+          <p class="step-detail" id="step-detail">取两个输入特征、W 的第 1 行和 b₁。</p>
+          <ol class="forward-steps">
+            <li><span>第一项乘法</span><code id="product-first">2 × 1 = 2</code></li>
+            <li><span>第二项乘法</span><code id="product-second">3 × 2 = 6</code></li>
+            <li><span>乘积求和</span><code id="product-sum">2 + 6 = 8</code></li>
+            <li><span>加上偏置</span><code id="step-formula" aria-live="polite">y₁ = 8 + 0.1 = 8.1</code></li>
+          </ol>
         </section>
       </div>
+    </div>
+    <div class="lab-stack forward-notes">
+      <section class="panel" aria-labelledby="weight-layout-title">
+        <div class="panel-heading"><h2 id="weight-layout-title">理论权重与 PyTorch 权重</h2></div>
+        <div class="weight-comparison">
+          <div class="matrix-piece"><h3 id="matrix-a-label">理论权重 A = Wᵀ <span class="hint">(2, 3)</span></h3><div class="matrix" id="matrix-a" role="group" aria-labelledby="matrix-a-label"></div></div>
+          <div>
+            <p class="formula">Y = XA + b = XWᵀ + b</p>
+            <p class="definition">取 X 的一个特征向量，与 A 的第 j 列做点积，等价于与 W 的第 j 行做点积。每个输入向量都使用同一组权重和偏置。此页的索引标注从 1 开始。</p>
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="forward-code-title">
+        <div class="panel-heading"><h2 id="forward-code-title">等价的 PyTorch 代码</h2></div>
+        <p class="definition">代码随输入和参数更新。实际调用模块时通常使用 <code>linear(x)</code>，让 PyTorch 正常处理模块钩子。</p>
+        <pre class="forward-code" tabindex="0" aria-labelledby="forward-code-title"><code id="forward-code"></code></pre>
+      </section>
     </div>
     <nav class="cross-nav" aria-label="相关实验"><a class="button" href="../artificial-neuron/index.html">人工神经元计算</a><a class="button" href="../linear-shapes/index.html">全连接层张量形状转换</a></nav>
   </main>

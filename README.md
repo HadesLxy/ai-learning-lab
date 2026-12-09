@@ -8,7 +8,7 @@ AI 交互式学习实验室，适合配合有道云笔记理解机器学习、�
 | --- | --- |
 | [人工神经元计算](./experiments/artificial-neuron/index.html) | 调整三个输入、权重和偏置，对比 ReLU、Sigmoid、Tanh 和恒等函数 |
 | [全连接层张量形状转换](./experiments/linear-shapes/index.html) | 调整输入形状、输出特征数和偏置开关，观察形状与参数量 |
-| [全连接层矩阵乘法](./experiments/linear-matmul/index.html) | 编辑输入、理论权重和偏置，逐项计算输出，对照 PyTorch 存储的权重 |
+| [全连接层前向传播](./experiments/linear-matmul/index.html) | 编辑 `nn.Linear(2, 3)` 的输入、PyTorch 权重和偏置，逐项查看矩阵乘法，并切换单条、批量、三维张量 |
 
 ## 目录结构
 
