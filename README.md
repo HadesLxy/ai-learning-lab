@@ -9,7 +9,7 @@ AI 交互式学习实验室，适合配合有道云笔记理解机器学习、�
 | [人工神经元计算](./experiments/artificial-neuron/index.html) | 调整三个输入、权重和偏置，对比 ReLU、Sigmoid、Tanh 和恒等函数 |
 | [全连接层张量形状转换](./experiments/linear-shapes/index.html) | 调整输入形状、输出特征数和偏置开关，观察形状与参数量 |
 | [全连接层前向传播](./experiments/linear-matmul/index.html) | 编辑 `nn.Linear(2, 3)` 的输入、PyTorch 权重和偏置，逐项查看矩阵乘法，并切换单条、批量、三维张量 |
-| [激活函数](./experiments/activation-functions/index.html) | 对应深度学习笔记第 3.1～3.16 节。包含非线性曲线、激活函数及导数、梯度连乘、PyTorch API、Softmax 概率、偏导数及多维归一化 |
+| [激活函数](./experiments/activation-functions/index.html) | 对应深度学习笔记第 3.1～3.27 节。包含激活函数及导数、梯度连乘、Softmax、ReLU 变体、ELU、SiLU、GELU 和 Softplus 的交互对比及 PyTorch API |
 
 ## 目录结构
 

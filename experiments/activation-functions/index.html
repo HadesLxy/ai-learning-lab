@@ -12,6 +12,7 @@
   <script src="./activation-lab.js" defer></script>
   <script src="./softmax-lab.js" defer></script>
   <script src="./pytorch-lab.js" defer></script>
+  <script src="./advanced-lab.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到正文</a>
@@ -29,7 +30,7 @@
     <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span><span aria-current="page">激活函数</span></nav>
     <div class="lab-intro">
       <h1>激活函数</h1>
-      <p class="definition">深度学习笔记第 3.1～3.16 节。用曲线、张量与 PyTorch 示例理解非线性、梯度和分类概率。</p>
+      <p class="definition">深度学习笔记第 3.1～3.27 节。用曲线、张量与 PyTorch 示例理解非线性、梯度和分类概率。</p>
     </div>
     <nav class="activation-index" id="activation-index" aria-label="激活函数实验索引">
       <a href="#composition">线性层叠加与非线性变换</a>
@@ -41,6 +42,11 @@
       <a href="#softmax-dimensions">Softmax 维度归一化</a>
       <a href="#softmax-tensors">多维张量 Softmax</a>
       <a href="#softmax-partials">Softmax 偏导数</a>
+      <a href="#relu-variants">ReLU 变体</a>
+      <a href="#elu-smoothness">ELU 与原点平滑性</a>
+      <a href="#silu-gelu">SiLU、GELU 与正态 CDF</a>
+      <a href="#softplus-sigmoid">Softplus 与 Sigmoid</a>
+      <a href="#activation-comparison">激活函数综合对比</a>
     </nav>
     <noscript><p class="hint">开启 JavaScript 后可操作控件并查看实时图表。</p></noscript>
 
@@ -324,6 +330,187 @@
             <div class="activation-table-wrap" tabindex="0" aria-label="Softmax 偏导数表">
               <table class="activation-table"><thead><tr><th scope="col">输入</th><th scope="col">关系</th><th scope="col">偏导数</th></tr></thead><tbody id="partial-rows"></tbody></table>
             </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="relu-variants" aria-labelledby="relu-variants-title">
+      <div class="activation-heading"><h2 id="relu-variants-title">ReLU 变体与负半轴斜率</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>这四种函数在正半轴都保留输入，区别在于负半轴的斜率从哪里来。</strong></p>
+      <p class="definition">统一写成 <code>f(x) = αx（x &lt; 0），x（x ≥ 0）</code>。给定 α，负半轴的导数为 α，正半轴的导数为 1。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="variants-controls">
+          <div class="panel-heading"><h3>变体与参数</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="select-field"><label for="variants-kind">激活函数</label><div class="select-wrap"><select id="variants-kind" name="kind"><option value="relu">ReLU</option><option value="leaky" selected>Leaky ReLU</option><option value="prelu">PReLU</option><option value="rrelu">RReLU</option></select></div></div>
+            <div class="range-field"><label for="variants-x">输入 x</label><output data-value-for="x" for="variants-x">−2</output><input type="range" id="variants-x" name="x" min="-6" max="6" step="0.1" value="-2"></div>
+            <div class="range-field" id="leaky-parameters"><label for="leaky-alpha">人工指定 α</label><output data-value-for="leaky" for="leaky-alpha">0.01</output><input type="range" id="leaky-alpha" name="leaky" min="0" max="1" step="0.01" value="0.01"></div>
+            <div class="controls" id="prelu-parameters" hidden>
+              <div class="range-field"><label for="prelu-alpha">模拟学习后的 α</label><output data-value-for="prelu" for="prelu-alpha">0.25</output><input type="range" id="prelu-alpha" name="prelu" min="-1" max="1" step="0.01" value="0.25"></div>
+              <p class="hint">初始化为 0.25。滑块手动模拟参数变化，页面没有执行损失计算、反向传播或优化器更新。</p>
+            </div>
+            <div class="controls" id="rrelu-parameters" hidden>
+              <div class="select-field"><label for="rrelu-mode">运行模式</label><div class="select-wrap"><select id="rrelu-mode" name="mode"><option value="train">训练模式</option><option value="eval">评估模式</option></select></div></div>
+              <div class="score-fields">
+                <label for="rrelu-lower">采样下限<input class="matrix-cell" id="rrelu-lower" name="lower" type="number" inputmode="decimal" min="0" max="1" step="any" value="0.125" required></label>
+                <label for="rrelu-upper">采样上限<input class="matrix-cell" id="rrelu-upper" name="upper" type="number" inputmode="decimal" min="0" max="1" step="any" value="0.3333333333333333" required></label>
+              </div>
+              <p class="hint" id="rrelu-bounds-error" role="status" hidden>采样区间须满足 0 ≤ 下限 ≤ 上限 ≤ 1。计算沿用上一次有效区间。</p>
+              <button class="button" id="rrelu-resample" type="button">重新采样</button>
+              <p class="hint">训练图固定使用当前一次样本，方便移动 x 观察。同一批张量中的不同负值在 PyTorch 训练时可以分别采样。</p>
+            </div>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <div class="paired-plots">
+            <figure class="panel"><figcaption class="panel-heading"><h3>原函数 f(x)</h3></figcaption><canvas class="plot-canvas" id="variants-value-plot" role="img" aria-label="当前 ReLU 变体的函数曲线，突出负半轴。"></canvas></figure>
+            <figure class="panel"><figcaption class="panel-heading"><h3>导函数 f′(x)</h3></figcaption><canvas class="plot-canvas" id="variants-derivative-plot" role="img" aria-label="负半轴斜率与正半轴斜率，空心圆表示未定义的导数。"></canvas></figure>
+          </div>
+          <section class="panel" aria-labelledby="variants-result-title">
+            <div class="panel-heading"><h3 id="variants-result-title">当前计算</h3><div class="plot-legend branch-legend"><span data-ink="accent">负半轴</span><span data-ink="blue" data-dash>正半轴</span></div></div>
+            <dl class="readouts" role="status"><div><dt>有效负半轴斜率 α</dt><dd id="variants-alpha"></dd></div><div><dt>函数输出 f(x)</dt><dd id="variants-value"></dd></div><div><dt>导数 f′(x)</dt><dd id="variants-derivative"></dd></div></dl>
+            <p class="formula activation-result" id="variants-calculation"></p>
+            <p class="hint" id="variants-mode-detail"></p>
+          </section>
+          <section class="panel" aria-labelledby="variants-parameters-title">
+            <div class="panel-heading"><h3 id="variants-parameters-title">参数与超参数</h3></div>
+            <dl class="activation-definitions">
+              <div><dt>ReLU</dt><dd>负半轴固定为 0，没有需要学习的斜率。</dd></div>
+              <div><dt>Leaky ReLU</dt><dd>人工配置的 α 是超参数，训练不更新它。</dd></div>
+              <div><dt>PReLU</dt><dd>α 是由优化器更新的模型参数，初始值 0.25 是人工配置。</dd></div>
+              <div><dt>RReLU</dt><dd>采样上下限是超参数。训练斜率是随机样本，评估用区间均值。</dd></div>
+            </dl>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="elu-smoothness" aria-labelledby="elu-title">
+      <div class="activation-heading"><h2 id="elu-title">ELU 的指数曲线与平滑性</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>ELU 的负半轴逐渐靠近 −α，只有 α=1 时，曲线在原点的左右斜率才接得上。</strong></p>
+      <p class="definition"><code>ELU(x) = α(exp(x) − 1)（x &lt; 0），x（x ≥ 0）</code>。两侧的函数极限都为 0，原点处始终连续。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="elu-controls">
+          <div class="panel-heading"><h3>ELU 参数与输入</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="range-field"><label for="elu-alpha">ELU 参数 α</label><output data-value-for="alpha" for="elu-alpha">1</output><input type="range" id="elu-alpha" name="alpha" min="0.1" max="3" step="0.1" value="1"></div>
+            <div class="range-field"><label for="elu-x">输入 x</label><output data-value-for="x" for="elu-x">−1</output><input type="range" id="elu-x" name="x" min="-6" max="6" step="0.1" value="-1"></div>
+            <p class="hint">对照用的 Leaky ReLU 采用固定 α=0.01。</p>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <div class="paired-plots">
+            <figure class="panel"><figcaption class="panel-heading"><h3>原函数对比</h3></figcaption><canvas class="plot-canvas" id="elu-value-plot" role="img" aria-label="ELU、ReLU、Leaky ReLU 以及 ELU 负半轴下界。"></canvas></figure>
+            <figure class="panel"><figcaption class="panel-heading"><h3>导函数对比</h3></figcaption><canvas class="plot-canvas" id="elu-derivative-plot" role="img" aria-label="三种函数的导数，空心圆标示不可导点。"></canvas></figure>
+          </div>
+          <div class="plot-legend"><span data-ink="accent">ELU</span><span data-ink="blue" data-dash>ReLU</span><span data-ink="violet" data-dotted>Leaky ReLU</span><span data-ink="muted" data-dash>下界 −α</span></div>
+          <section class="panel" aria-labelledby="elu-result-title">
+            <div class="panel-heading"><h3 id="elu-result-title">ELU 的读数</h3></div>
+            <dl class="readouts" role="status">
+              <div><dt>输出 f(x)</dt><dd id="elu-value"></dd></div><div><dt>导数 f′(x)</dt><dd id="elu-derivative"></dd></div>
+              <div><dt>x→0⁻ 的斜率</dt><dd id="elu-left"></dd></div><div><dt>x→0⁺ 的斜率</dt><dd>1</dd></div>
+            </dl>
+            <p class="formula activation-result" id="elu-origin"></p>
+            <p class="hint" id="elu-bound"></p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="silu-gelu" aria-labelledby="silu-gelu-title">
+      <div class="activation-heading"><h2 id="silu-gelu-title">SiLU 与 GELU 的计算原理</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>这两个函数都用原输入乘一个 0 到 1 之间的控制系数，SiLU 用 Sigmoid，GELU 用标准正态累积概率。</strong></p>
+      <p class="definition"><code>SiLU(x) = xσ(x)</code>，<code>GELU(x) = xΦ(x)</code>。标准正态密度为 <code>φ(x) = exp(−x²/2) / √(2π)</code>，累积分布为 <code class="inline-formula">Φ(x) = ∫<sub>−∞</sub><sup>x</sup> φ(t) dt</code>。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="gate-controls">
+          <div class="panel-heading"><h3>观察输入</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="range-field"><label for="gate-x">输入 x</label><output data-value-for="x" for="gate-x">−1.2</output><input type="range" id="gate-x" name="x" min="-6" max="6" step="0.1" value="-1.2"></div>
+          <p class="hint activation-result">网页用 Abramowitz–Stegun 26.2.17 近似 Φ(x)，其绝对误差小于 7.5 × 10<sup>−8</sup>。</p>
+        </form>
+        <div class="lab-stack">
+          <section class="panel" aria-labelledby="gate-calc-title">
+            <div class="panel-heading"><h3 id="gate-calc-title">输入 × 控制系数</h3></div>
+            <div role="status"><p class="formula" id="silu-calculation"></p><p class="formula" id="gelu-calculation"></p></div>
+            <p class="hint activation-result">由乘积法则可得 <code>SiLU′(x) = σ(x) + xσ(x)(1 − σ(x))</code>，<code>GELU′(x) = Φ(x) + xφ(x)</code>。</p>
+          </section>
+          <div class="paired-plots">
+            <figure class="panel"><figcaption class="panel-heading"><h3>控制系数对比</h3></figcaption><canvas class="plot-canvas" id="gate-coefficients-plot" role="img" aria-label="Sigmoid 与标准正态累积分布函数对比。"></canvas><div class="plot-legend"><span data-ink="accent">Sigmoid</span><span data-ink="violet" data-dash>正态 CDF</span></div></figure>
+            <figure class="panel"><figcaption class="panel-heading"><h3>标准正态密度与左侧面积</h3></figcaption><canvas class="plot-canvas" id="gate-density-plot" role="img" aria-label="标准正态密度曲线，下方阴影为当前输入左侧的可见面积。"></canvas><p class="hint activation-result" id="gate-density-note"></p></figure>
+            <figure class="panel"><figcaption class="panel-heading"><h3>原函数 f(x)</h3></figcaption><canvas class="plot-canvas" id="gate-value-plot" role="img" aria-label="SiLU 和 GELU 原函数的对比。"></canvas><div class="plot-legend"><span data-ink="accent">SiLU</span><span data-ink="violet" data-dash>GELU</span></div></figure>
+            <figure class="panel"><figcaption class="panel-heading"><h3>导函数 f′(x)</h3></figcaption><canvas class="plot-canvas" id="gate-derivative-plot" role="img" aria-label="SiLU 和 GELU 导函数的对比。"></canvas><div class="plot-legend"><span data-ink="accent">SiLU′</span><span data-ink="violet" data-dash>GELU′</span></div></figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="softplus-sigmoid" aria-labelledby="softplus-title">
+      <div class="activation-heading"><h2 id="softplus-title">Softplus 与 Sigmoid 的关系</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>Softplus 把 ReLU 的尖角变成平滑过渡，而这段过渡上的斜率就是 Sigmoid。</strong></p>
+      <p class="definition"><code>Softplus(x) = ln(1 + exp(x))</code>，<code>Softplus′(x) = exp(x)/(1 + exp(x)) = σ(x)</code>。此处取 β=1。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="softplus-controls">
+          <div class="panel-heading"><h3>观察输入</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="range-field"><label for="softplus-x">输入 x</label><output data-value-for="x" for="softplus-x">0</output><input type="range" id="softplus-x" name="x" min="-6" max="6" step="0.1" value="0"></div>
+          <p class="formula activation-result">Softplus(0) = ln(1 + 1) = ln 2 ≈ 0.693147</p>
+        </form>
+        <div class="lab-stack">
+          <div class="paired-plots">
+            <figure class="panel"><figcaption class="panel-heading"><h3>Softplus 与 ReLU</h3></figcaption><canvas class="plot-canvas" id="softplus-value-plot" role="img" aria-label="Softplus 平滑原函数和 ReLU 分段线性原函数的对比。"></canvas></figure>
+            <figure class="panel"><figcaption class="panel-heading"><h3>Softplus′ = Sigmoid</h3></figcaption><canvas class="plot-canvas" id="softplus-derivative-plot" role="img" aria-label="Softplus 的导数与 Sigmoid 完全重合，并与 ReLU 的分段导数对比。"></canvas></figure>
+          </div>
+          <div class="plot-legend"><span data-ink="accent">Softplus</span><span data-ink="blue" data-dash>ReLU</span></div>
+          <section class="panel" aria-labelledby="softplus-readings-title">
+            <div class="panel-heading"><h3 id="softplus-readings-title">当前读数</h3></div>
+            <p class="formula" id="softplus-value" role="status"></p>
+            <p class="formula" id="softplus-derivative" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="activation-comparison" aria-labelledby="activation-comparison-title">
+      <div class="activation-heading"><h2 id="activation-comparison-title">激活函数综合对比</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>把函数叠在同一套坐标里，负半轴和原点附近的差别最容易看出来。</strong></p>
+      <p class="definition">对比图使用各函数的默认参数。RReLU 采用评估模式的均值斜率。空心圆标出数学导数未定义的端点。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="advanced-compare-controls">
+          <div class="panel-heading"><h3>函数与视图</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <fieldset><legend>选择要对比的函数</legend><div class="activation-checks" id="advanced-compare-choices"></div></fieldset>
+            <div class="select-field"><label for="advanced-compare-view">曲线视图</label><div class="select-wrap"><select id="advanced-compare-view" name="view"><option value="value">原函数</option><option value="derivative">导函数</option></select></div></div>
+            <label class="checkbox-field"><input name="zoom" type="checkbox">放大负半轴与原点附近</label>
+            <div class="range-field"><label for="advanced-compare-x">输入 x</label><output data-value-for="x" for="advanced-compare-x">−1.2</output><input type="range" id="advanced-compare-x" name="x" min="-6" max="6" step="0.1" value="-1.2"></div>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <figure class="panel"><figcaption class="panel-heading"><h3 id="advanced-compare-title">原函数对比</h3></figcaption><canvas class="plot-canvas" id="advanced-compare-plot" role="img" aria-label="已选激活函数在同一坐标中的对比曲线。"></canvas><p class="hint activation-result" id="advanced-compare-note"></p></figure>
+          <section class="panel" aria-labelledby="advanced-compare-readings-title">
+            <div class="panel-heading"><h3 id="advanced-compare-readings-title">函数、导数与参数</h3></div>
+            <div class="activation-table-wrap" tabindex="0" aria-label="所选激活函数的实时输出、导数和关键参数">
+              <table class="activation-table"><thead><tr><th scope="col">函数</th><th scope="col">f(x)</th><th scope="col">f′(x)</th><th scope="col">关键参数</th></tr></thead><tbody id="advanced-compare-results"></tbody></table>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="advanced-api-title">
+            <div class="panel-heading"><h3 id="advanced-api-title">PyTorch API 示例</h3></div>
+            <p class="hint">示例使用统一输入，GELU 选择 PyTorch 的正态 CDF 实现。</p>
+            <pre class="forward-code" tabindex="0" aria-labelledby="advanced-api-title"><code id="advanced-api-code">import torch
+from torch import nn
+
+x = torch.tensor([0.7, -1.2, 0, 2.3])
+modules = {
+    "ReLU": nn.ReLU(),
+    "Leaky ReLU": nn.LeakyReLU(negative_slope=0.01),
+    "PReLU": nn.PReLU(num_parameters=1, init=0.25),
+    "RReLU": nn.RReLU(lower=1/8, upper=1/3).eval(),
+    "ELU": nn.ELU(alpha=1.0),
+    "SiLU": nn.SiLU(),
+    "GELU": nn.GELU(approximate="none"),
+    "Softplus": nn.Softplus(beta=1.0),
+}
+
+for name, module in modules.items():
+    print(name, module(x))</code></pre>
           </section>
         </div>
       </div>

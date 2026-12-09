@@ -80,6 +80,19 @@
         context.setLineDash([3, 4]);
         line(px(cursor), top, px(cursor), bottom, 'muted');
       }
+      if (spec.area?.points.length) {
+        const { points, ink, baseline = 0 } = spec.area;
+        context.save();
+        context.fillStyle = color(ink);
+        context.globalAlpha = 0.25;
+        context.beginPath();
+        context.moveTo(px(points[0][0]), py(baseline));
+        for (const [vx, vy] of points) context.lineTo(px(vx), py(vy));
+        context.lineTo(px(points.at(-1)[0]), py(baseline));
+        context.closePath();
+        context.fill();
+        context.restore();
+      }
       for (const { points, ink, dash = [], weight = 2 } of series) {
         context.setLineDash(dash);
         context.lineWidth = weight;
