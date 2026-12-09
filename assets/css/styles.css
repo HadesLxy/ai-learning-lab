@@ -226,6 +226,55 @@ button.network-node:hover { border-color: var(--violet); }
 .network-node small { color: var(--muted); font-size: .8rem; }
 .network-node[data-mark="result"] small { color: var(--accent); }
 
+/* 激活函数实验沿用面板和控件，图表单独定义坐标、图例与表格布局。 */
+.preview-activation span { padding: .3rem .45rem; border: 1px solid var(--accent); border-radius: .35rem; background: var(--accent-soft); color: var(--accent); font-size: .875rem; white-space: nowrap; }
+.preview-activation span:nth-child(2) { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
+.preview-activation span:nth-child(3) { border-color: var(--violet); background: var(--violet-soft); color: var(--violet); }
+.activation-index { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; scroll-margin-top: 1rem; }
+.activation-index a { display: flex; align-items: center; min-height: 3rem; padding: .6rem .85rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--surface); font-size: .92rem; font-weight: 650; }
+.activation-index a:hover { border-color: var(--accent); color: var(--accent); }
+.activation-section { margin-top: 2.6rem; padding-top: 1.45rem; border-top: 1px solid var(--border); scroll-margin-top: .8rem; }
+.activation-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem .85rem; }
+.activation-heading h2 { font-size: clamp(1.4rem, 3vw, 2rem); }
+.activation-heading a { color: var(--muted); font-size: .875rem; }
+.activation-heading a:hover { color: var(--accent); }
+.activation-layout { margin-top: 1rem; }
+.activation-presets { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.activation-result { margin-top: .8rem; }
+.activation-result .readouts + .formula { margin-top: .65rem; }
+.paired-plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.plot-canvas { display: block; width: 100%; height: clamp(13.75rem, 25vw, 19rem); border: 1px solid var(--border); border-radius: .65rem; background: var(--canvas); }
+.paired-plots .plot-canvas { height: 14rem; }
+.plot-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .65rem; color: var(--muted); font-size: .875rem; }
+.plot-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.plot-legend span::before { display: block; width: 1rem; border-top: 2px solid var(--plot-ink, var(--accent)); content: ""; }
+.plot-legend span[data-dash]::before { border-top-style: dashed; }
+.plot-legend span[data-ink="blue"] { --plot-ink: var(--blue); }
+.plot-legend span[data-ink="violet"] { --plot-ink: var(--violet); }
+.curve-readings { display: grid; gap: .65rem; }
+.curve-reading .plot-legend { margin: 0 0 .6rem; color: var(--text); }
+.curve-reading .readouts + .formula { margin-top: .65rem; }
+.score-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .45rem; }
+.score-fields label { display: grid; gap: .25rem; min-width: 0; color: var(--muted); font-size: .875rem; }
+.score-fields input { color: var(--text); }
+.probability-bars { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.probability-bars li { display: grid; grid-template-columns: auto minmax(2rem, 1fr) minmax(5.3rem, auto); gap: .6rem; align-items: center; font-size: .875rem; }
+.probability-bars li > :last-child { text-align: right; }
+.probability-rail { height: .78rem; overflow: hidden; border-radius: .35rem; background: var(--surface-raised); }
+.probability-fill { display: block; height: 100%; border-radius: inherit; background: var(--blue); }
+.is-predicted .probability-fill { background: var(--accent); }
+.activation-table-wrap { margin-top: .65rem; overflow-x: auto; border: 1px solid var(--border); border-radius: .55rem; }
+.activation-table { width: 100%; border-collapse: collapse; font-size: .875rem; text-align: left; white-space: nowrap; }
+.activation-table th, .activation-table td { padding: .5rem .65rem; border-bottom: 1px solid var(--border); }
+.activation-table thead { background: var(--surface-raised); color: var(--muted); }
+.activation-table tbody tr:last-child > * { border-bottom: 0; }
+.activation-table td { font-family: var(--mono); }
+.activation-table .is-selected { background: var(--accent-soft); color: var(--accent); }
+
+@media (max-width: 60rem) {
+  .paired-plots { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 58rem) {
   .hero { gap: 1.5rem; }
   .experiment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -233,6 +282,7 @@ button.network-node:hover { border-color: var(--violet); }
 
 @media (max-width: 44rem) {
   .shell { width: calc(100% - 2rem); }
+  .activation-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero, .lab-layout, .matrix-lab { grid-template-columns: minmax(0, 1fr); }
   .hero { padding-block: 2.4rem; }
   .hero-diagram { max-width: 34rem; }

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="交互学习激活函数、梯度连乘、Softmax 与偏导数。">
+  <title>激活函数 · AI Learning Lab</title>
+  <script src="../../assets/js/lab.js"></script>
+  <link rel="stylesheet" href="../../assets/css/styles.css">
+  <script src="../../assets/js/activations.js" defer></script>
+  <script src="../../assets/js/plots.js" defer></script>
+  <script src="./activation-lab.js" defer></script>
+  <script src="./softmax-lab.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">✳</span>AI Learning Lab</a>
+      <nav class="site-nav" aria-label="站点导航">
+        <a href="../../index.html#experiments">实验目录</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换为浅色主题"><span aria-hidden="true">☀</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell lab activation-lab" id="main">
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span><span aria-current="page">激活函数</span></nav>
+    <div class="lab-intro">
+      <h1>激活函数</h1>
+      <p class="definition">深度学习笔记第 3.1～3.10 节。用曲线和计算过程理解非线性、梯度与分类概率。</p>
+    </div>
+    <nav class="activation-index" id="activation-index" aria-label="激活函数实验索引">
+      <a href="#composition">线性层叠加与非线性变换</a>
+      <a href="#curves">常见激活函数与导函数</a>
+      <a href="#sigmoid-to-tanh">Sigmoid 到 Tanh</a>
+      <a href="#gradient-product">梯度连乘衰减</a>
+      <a href="#softmax">Softmax 概率转换</a>
+      <a href="#softmax-partials">Softmax 偏导数</a>
+    </nav>
+    <noscript><p class="hint">开启 JavaScript 后可操作控件并查看实时图表。</p></noscript>
+
+    <section class="activation-section" id="composition" aria-labelledby="composition-title">
+      <div class="activation-heading"><h2 id="composition-title">线性层叠加与非线性变换</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>两层直线变换仍是一条直线，在中间加入 ReLU，就能得到带折点的函数。</strong></p>
+      <p class="definition">这里的线性层包含偏置，因此严格地说是仿射变换。设第一层的权重和偏置为 <var>a</var>、<var>b</var>，第二层为 <var>c</var>、<var>d</var>。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="composition-controls">
+          <div class="panel-heading"><h3>两层变换参数</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="range-field"><label for="compose-x">输入 x</label><output data-value-for="x" for="compose-x">0</output><input id="compose-x" name="x" type="range" min="-6" max="6" step="0.1" value="0"></div>
+            <div class="range-field"><label for="compose-a">第一层权重 a</label><output data-value-for="a" for="compose-a">1</output><input id="compose-a" name="a" type="range" min="-3" max="3" step="0.1" value="1"></div>
+            <div class="range-field"><label for="compose-b">第一层偏置 b</label><output data-value-for="b" for="compose-b">−1</output><input id="compose-b" name="b" type="range" min="-3" max="3" step="0.1" value="-1"></div>
+            <div class="range-field"><label for="compose-c">第二层权重 c</label><output data-value-for="c" for="compose-c">1.5</output><input id="compose-c" name="c" type="range" min="-3" max="3" step="0.1" value="1.5"></div>
+            <div class="range-field"><label for="compose-d">第二层偏置 d</label><output data-value-for="d" for="compose-d">0.5</output><input id="compose-d" name="d" type="range" min="-3" max="3" step="0.1" value="0.5"></div>
+            <label class="checkbox-field"><input name="relu" type="checkbox">在两层之间加入 ReLU</label>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <figure class="panel">
+            <figcaption class="panel-heading"><h3>加入 ReLU 前后的曲线</h3></figcaption>
+            <canvas class="plot-canvas" id="composition-plot" role="img" aria-label="直线 z=c(ax+b)+d 与分段曲线 z=c max(0, ax+b)+d 的对比。"></canvas>
+            <div class="plot-legend"><span data-ink="blue" data-dash>无激活</span><span data-ink="accent">加入 ReLU</span></div>
+          </figure>
+          <div class="panel" role="status">
+            <div class="panel-heading"><h3>代入计算</h3><span class="hint" id="composition-mode">当前使用无激活路径</span></div>
+            <p class="formula" id="composition-first">y = ax + b = 1 × 0 − 1 = −1</p>
+            <p class="formula" id="composition-second">z = cy + d = 1.5 × (−1) + 0.5 = −1</p>
+            <p class="formula" id="composition-merged">无激活时 z = (ca)x + (cb + d) = 1.5x − 1</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="curves" aria-labelledby="curves-title">
+      <div class="activation-heading"><h2 id="curves-title">常见激活函数与导函数</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>激活函数决定输出，导数告诉你输入稍微改变时，输出会变多快。</strong></p>
+      <p class="definition">原函数读数为 <code>f(x)</code>，导函数读数为 <code>f′(x)</code>。空心圆表示该点不属于曲线。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="curve-controls">
+          <div class="panel-heading"><h3>选择函数与输入</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="select-field"><label for="curve-kind">显示函数</label><div class="select-wrap"><select id="curve-kind" name="kind"><option value="step">阶跃函数</option><option value="sigmoid" selected>Sigmoid</option><option value="tanh">Tanh</option><option value="relu">ReLU</option><option value="compare">对比 Sigmoid、Tanh 和 ReLU</option></select></div></div>
+            <div class="range-field"><label for="curve-x">输入 x</label><output data-value-for="x" for="curve-x">0</output><input id="curve-x" name="x" type="range" min="-6" max="6" step="0.1" value="0"></div>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <div class="paired-plots">
+            <figure class="panel"><figcaption class="panel-heading"><h3>原函数 f(x)</h3></figcaption><canvas class="plot-canvas" id="function-plot" role="img" aria-label="所选激活函数的原函数曲线。"></canvas></figure>
+            <figure class="panel"><figcaption class="panel-heading"><h3>导函数 f′(x)</h3></figcaption><canvas class="plot-canvas" id="derivative-plot" role="img" aria-label="所选激活函数的导函数曲线，在不可导点用空心圆标示。"></canvas></figure>
+          </div>
+          <div class="curve-readings" id="curve-readings" aria-live="polite"></div>
+          <template id="curve-reading-template">
+            <article class="panel curve-reading">
+              <h3 class="plot-legend"><span data-field="title"></span></h3>
+              <dl class="readouts"><div><dt>函数输出 f(x)</dt><dd data-field="value"></dd></div><div><dt>导数 f′(x)</dt><dd data-field="derivative"></dd></div></dl>
+              <p class="formula" data-field="formula"></p>
+              <p class="hint" data-field="details"></p>
+            </article>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="sigmoid-to-tanh" aria-labelledby="transform-title">
+      <div class="activation-heading"><h2 id="transform-title">Sigmoid 到 Tanh 的变换过程</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>把 Sigmoid 横向压缩、纵向拉伸，再向下平移，就得到 Tanh。</strong></p>
+      <p class="definition">设 <code>σ(x) = 1 / (1 + exp(−x))</code>。最终有 <code>2σ(2x) − 1 = (exp(x) − exp(−x)) / (exp(x) + exp(−x)) = tanh(x)</code>。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="transform-controls">
+          <div class="panel-heading"><h3>选择变换步骤</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="select-field"><label for="transform-stage">当前步骤</label><div class="select-wrap"><select id="transform-stage" name="stage"><option value="0">1. Sigmoid(x)</option><option value="1">2. Sigmoid(2x)</option><option value="2">3. 2Sigmoid(2x)</option><option value="3">4. 2Sigmoid(2x) − 1</option></select></div></div>
+            <div class="step-controls"><button class="button" id="transform-previous" type="button">上一步</button><button class="button" id="transform-next" type="button">下一步</button></div>
+            <div class="range-field"><label for="transform-x">观察位置 x</label><output data-value-for="x" for="transform-x">1</output><input id="transform-x" name="x" type="range" min="-5" max="5" step="0.1" value="1"></div>
+          </div>
+        </form>
+        <figure class="panel">
+          <figcaption class="panel-heading"><h3 id="transform-caption">第 1 步 · 原始 Sigmoid</h3></figcaption>
+          <canvas class="plot-canvas" id="transform-plot" role="img" aria-label="当前曲线与上一步曲线的对比，四步使用相同坐标。"></canvas>
+          <div class="plot-legend"><span data-ink="accent">当前曲线</span><span data-ink="blue" data-dash id="transform-reference" hidden>上一步曲线</span></div>
+          <div class="activation-result" role="status"><p class="formula" id="transform-value"></p><p class="hint" id="transform-explanation"></p></div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="activation-section" id="gradient-product" aria-labelledby="gradient-title">
+      <div class="activation-heading"><h2 id="gradient-title">梯度连乘衰减</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>每层只把梯度缩小一点，经过许多层后，连乘结果也可能非常小。</strong></p>
+      <p class="definition">将初始梯度设为 1，只观察激活函数局部导数的乘积 <code>Gₙ = g₁ × g₂ × … × gₙ</code>。完整的网络反向传播还会经过层权重等其他部分，此处只演示连乘中的一个因素。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="gradient-controls">
+          <div class="panel-heading"><h3>层数与局部导数</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="range-field"><label for="gradient-layers">网络层数</label><output data-value-for="layers" for="gradient-layers">8</output><input id="gradient-layers" name="layers" type="range" min="1" max="60" value="8"></div>
+            <div class="select-field"><label for="gradient-layer">编辑第几层</label><div class="select-wrap"><select id="gradient-layer" name="layer"><option value="0">第 1 层</option></select></div></div>
+            <div class="range-field"><label for="gradient-factor">所选层的局部导数</label><output data-value-for="factor" for="gradient-factor">0.25</output><input id="gradient-factor" name="factor" type="range" min="0" max="1" step="0.01" value="0.25"></div>
+            <fieldset><legend>将各层设为同一导数</legend><div class="activation-presets"><button class="button" type="button" data-gradient-preset="0.25">Sigmoid 最大导数 0.25</button><button class="button" type="button" data-gradient-preset="0.8">0.8</button><button class="button" type="button" data-gradient-preset="1">1</button></div></fieldset>
+          </div>
+        </form>
+        <figure class="panel">
+          <figcaption class="panel-heading"><h3>累积乘积 · 对数纵轴</h3></figcaption>
+          <canvas class="plot-canvas" id="gradient-plot" role="img" aria-label="累计连乘结果的对数坐标图，零值无法取对数，图下方另有说明。"></canvas>
+          <div class="activation-result" role="status">
+            <dl class="readouts"><div><dt>最终乘积（科学计数法）</dt><dd id="gradient-final"></dd></div><div><dt>最终乘积的 log₁₀</dt><dd id="gradient-log"></dd></div></dl>
+            <p class="formula" id="gradient-calc"></p>
+            <p class="hint" id="gradient-zero" hidden></p>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="activation-section" id="softmax" aria-labelledby="softmax-title">
+      <div class="activation-heading"><h2 id="softmax-title">Softmax 概率转换</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>Softmax 把得分变成总和为 1 的概率，得分越高，分到的概率越多。</strong></p>
+      <p class="definition">原始得分称为 logits。先减去最大得分 <var>m</var>，再计算指数并归一化，可以保持概率不变，同时避免指数溢出。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="softmax-controls">
+          <div class="panel-heading"><h3>类别与得分</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="range-field"><label for="softmax-count">类别数量</label><output data-value-for="count" for="softmax-count">3</output><input id="softmax-count" name="count" type="range" min="2" max="6" value="3"></div>
+            <fieldset><legend>原始得分 x</legend><div class="score-fields" id="softmax-scores"></div><p class="hint activation-result">每项支持 −1000 到 1000。输入无效时沿用上一次有效值。</p></fieldset>
+            <fieldset><legend>得分预设</legend><div class="activation-presets"><button class="button" type="button" data-score-preset="equal">相同得分</button><button class="button" type="button" data-score-preset="peak">突出高分</button><button class="button" type="button" data-score-preset="negative">全部负数</button></div></fieldset>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <figure class="panel">
+            <figcaption class="panel-heading"><h3>概率分布</h3></figcaption>
+            <ul class="probability-bars" id="softmax-bars" aria-label="各类别的概率分布"></ul>
+            <dl class="readouts activation-result" role="status"><div><dt>概率总和</dt><dd id="softmax-total"></dd></div><div><dt>预测类别</dt><dd id="softmax-prediction"></dd></div></dl>
+          </figure>
+          <section class="panel" aria-labelledby="softmax-calculation-title">
+            <div class="panel-heading"><h3 id="softmax-calculation-title">指数与归一化</h3></div>
+            <p class="formula">pᵢ = exp(xᵢ − m) / Σⱼ exp(xⱼ − m)</p>
+            <p class="formula" id="softmax-denominator"></p>
+            <p class="formula" id="softmax-example"></p>
+            <div class="activation-table-wrap" tabindex="0" aria-label="各类别归一化计算表">
+              <table class="activation-table"><thead><tr><th scope="col">类别</th><th scope="col">xᵢ</th><th scope="col">xᵢ − m</th><th scope="col">exp(xᵢ − m)</th><th scope="col">pᵢ</th></tr></thead><tbody id="softmax-calculations"></tbody></table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="activation-section" id="softmax-partials" aria-labelledby="partial-title">
+      <div class="activation-heading"><h2 id="partial-title">Softmax 偏导数</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>提高自己的得分会增加自己的概率，提高别人的得分会分走自己的概率。</strong></p>
+      <p class="definition">固定其他得分，只改变 <code>xᵢ</code>，观察 <code>yₖ</code> 的变化速率 <code>∂yₖ/∂xᵢ</code>。自身偏导为 <code>yₖ(1 − yₖ)</code>，其他偏导为 <code>−yₖyᵢ</code>。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="partial-controls">
+          <div class="panel-heading"><h3>选择输出与输入</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="select-field"><label for="partial-output">观察输出 yₖ</label><div class="select-wrap"><select id="partial-output" name="output"><option value="0">类别 1 · y₁</option><option value="1">类别 2 · y₂</option><option value="2">类别 3 · y₃</option></select></div></div>
+            <div class="select-field"><label for="partial-input">调整输入 xᵢ</label><div class="select-wrap"><select id="partial-input" name="input"><option value="0">类别 1 · x₁</option><option value="1">类别 2 · x₂</option><option value="2">类别 3 · x₃</option></select></div></div>
+            <div class="range-field"><label for="partial-score">所选输入的得分</label><output data-value-for="score" for="partial-score">2</output><input id="partial-score" name="score" type="range" min="-6" max="6" step="0.1" value="2"></div>
+            <p class="formula" id="partial-score-vector">x = [2, 1, 0]</p>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <figure class="panel">
+            <figcaption class="panel-heading"><h3 id="partial-plot-title">改变 x₁ 时 y₁ 的概率</h3></figcaption>
+            <canvas class="plot-canvas" id="partial-plot" role="img" aria-label="只调整一个类别的得分，显示所选输出概率的变化以及当前位置的切线。"></canvas>
+            <div class="plot-legend"><span data-ink="accent">输出概率</span><span data-ink="violet" data-dash>当前位置的切线</span></div>
+            <div class="activation-result" role="status"><p class="formula" id="partial-calculation"></p><p class="hint" id="partial-explanation"></p></div>
+          </figure>
+          <section class="panel" aria-labelledby="partial-table-title">
+            <div class="panel-heading"><h3 id="partial-table-title">当前输出对各输入的偏导</h3></div>
+            <div class="activation-table-wrap" tabindex="0" aria-label="Softmax 偏导数表">
+              <table class="activation-table"><thead><tr><th scope="col">输入</th><th scope="col">关系</th><th scope="col">偏导数</th></tr></thead><tbody id="partial-rows"></tbody></table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <nav class="cross-nav" aria-label="相关实验"><a class="button" href="../artificial-neuron/index.html">人工神经元计算</a><a class="button" href="../linear-matmul/index.html">全连接层前向传播</a></nav>
+  </main>
+  <footer class="site-footer"><div class="shell footer-inner"><span>AI Learning Lab</span><a href="#main">返回顶部</a></div></footer>
+</body>
+</html>
