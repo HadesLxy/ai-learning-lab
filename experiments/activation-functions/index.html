@@ -11,6 +11,7 @@
   <script src="../../assets/js/plots.js" defer></script>
   <script src="./activation-lab.js" defer></script>
   <script src="./softmax-lab.js" defer></script>
+  <script src="./pytorch-lab.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到正文</a>
@@ -28,14 +29,17 @@
     <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span><span aria-current="page">激活函数</span></nav>
     <div class="lab-intro">
       <h1>激活函数</h1>
-      <p class="definition">深度学习笔记第 3.1～3.10 节。用曲线和计算过程理解非线性、梯度与分类概率。</p>
+      <p class="definition">深度学习笔记第 3.1～3.16 节。用曲线、张量与 PyTorch 示例理解非线性、梯度和分类概率。</p>
     </div>
     <nav class="activation-index" id="activation-index" aria-label="激活函数实验索引">
       <a href="#composition">线性层叠加与非线性变换</a>
       <a href="#curves">常见激活函数与导函数</a>
+      <a href="#activation-api">PyTorch 激活函数 API</a>
       <a href="#sigmoid-to-tanh">Sigmoid 到 Tanh</a>
       <a href="#gradient-product">梯度连乘衰减</a>
       <a href="#softmax">Softmax 概率转换</a>
+      <a href="#softmax-dimensions">Softmax 维度归一化</a>
+      <a href="#softmax-tensors">多维张量 Softmax</a>
       <a href="#softmax-partials">Softmax 偏导数</a>
     </nav>
     <noscript><p class="hint">开启 JavaScript 后可操作控件并查看实时图表。</p></noscript>
@@ -100,6 +104,33 @@
           </template>
         </div>
       </div>
+      <section class="activation-section activation-subsection" id="activation-api" aria-labelledby="activation-api-title">
+        <div class="activation-heading"><h3 id="activation-api-title">PyTorch 激活函数 API 对比</h3><a href="#activation-index">返回实验索引</a></div>
+        <p class="takeaway"><strong>Sigmoid、Tanh 和 ReLU 都逐个处理输入元素，三种 PyTorch 写法得到相同结果，张量形状保持不变。</strong></p>
+        <div class="lab-layout activation-layout">
+          <form class="panel" id="activation-api-controls">
+            <div class="panel-heading"><h4>编辑输入向量</h4><button class="button" type="button" data-reset>恢复默认值</button></div>
+            <div class="score-fields" id="activation-api-input"></div>
+            <p class="hint activation-result">每项支持 −1000 到 1000。</p>
+          </form>
+          <div class="lab-stack">
+            <section class="panel" aria-labelledby="activation-api-map-title">
+              <div class="panel-heading"><h4 id="activation-api-map-title">逐元素计算</h4><code class="hint">(4,) → (4,)</code></div>
+              <p class="hint">每列代表一个索引。同一列中的三个输出都只依赖这一列的输入。</p>
+              <div class="activation-table-wrap" tabindex="0" aria-label="按元素索引对齐的输入和输出">
+                <table class="activation-table api-result-table">
+                  <thead><tr><th scope="col">元素索引</th><th scope="col" data-group="0">0</th><th scope="col" data-group="1">1</th><th scope="col" data-group="2">2</th><th scope="col" data-group="3">3</th></tr></thead>
+                  <tbody id="activation-api-results"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="activation-api-code-title">
+              <div class="panel-heading"><h4 id="activation-api-code-title">函数、Tensor 方法与 nn 模块</h4></div>
+              <pre class="forward-code" tabindex="0" aria-labelledby="activation-api-code-title"><code id="activation-api-code"></code></pre>
+            </section>
+          </div>
+        </div>
+      </section>
     </section>
 
     <section class="activation-section" id="sigmoid-to-tanh" aria-labelledby="transform-title">
@@ -177,6 +208,91 @@
             <div class="activation-table-wrap" tabindex="0" aria-label="各类别归一化计算表">
               <table class="activation-table"><thead><tr><th scope="col">类别</th><th scope="col">xᵢ</th><th scope="col">xᵢ − m</th><th scope="col">exp(xᵢ − m)</th><th scope="col">pᵢ</th></tr></thead><tbody id="softmax-calculations"></tbody></table>
             </div>
+          </section>
+        </div>
+      </div>
+      <section class="activation-section activation-subsection" id="softmax-dimensions" aria-labelledby="softmax-dimensions-title">
+        <div class="activation-heading"><h3 id="softmax-dimensions-title">Softmax 维度归一化</h3><a href="#activation-index">返回实验索引</a></div>
+        <p class="takeaway"><strong>dim 决定谁和谁一起归一化：选 0 就逐列算，选 1 或 −1 就逐行算。</strong></p>
+        <p class="definition">对每一组单独减去组内最大值 <var>m</var>，再求 <code>pᵢ = exp(xᵢ − m) / Σⱼ exp(xⱼ − m)</code>。同一组的元素共享分母。</p>
+        <div class="lab-layout activation-layout">
+          <form class="panel" id="softmax-dim-controls">
+            <div class="panel-heading"><h4>输入矩阵 X</h4><button class="button" type="button" data-reset>恢复默认值</button></div>
+            <div class="controls">
+              <div class="select-field"><label for="softmax-dim">归一化维度</label><div class="select-wrap"><select name="dim" id="softmax-dim"><option value="0">dim=0 · 逐列归一化</option><option value="1" selected>dim=1 · 逐行归一化</option><option value="-1">dim=-1 · 沿最后一维</option></select></div></div>
+              <div class="matrix dim-matrix" id="softmax-dim-input" role="group" aria-label="可编辑的 2 行 3 列输入矩阵"></div>
+              <p class="hint">每项支持 −1000 到 1000。输入无效时沿用上一次有效值。</p>
+            </div>
+          </form>
+          <div class="lab-stack">
+            <section class="panel" aria-labelledby="softmax-dim-output-title">
+              <div class="panel-heading"><h4 id="softmax-dim-output-title">输出概率 Y</h4><code class="hint">(2, 3)</code></div>
+              <p class="hint" id="softmax-dim-axis"></p>
+              <div class="matrix dim-matrix dim-output" id="softmax-dim-output" role="group" aria-label="2 行 3 列的输出概率矩阵"></div>
+              <h4 class="activation-result" id="softmax-dim-sums-title">分组概率总和</h4>
+              <div class="activation-presets" id="softmax-dim-groups" role="group" aria-labelledby="softmax-dim-sums-title"></div>
+              <p class="hint activation-result">选择一组可高亮同色的输入与输出，并查看这一组的计算。</p>
+            </section>
+            <section class="panel" aria-labelledby="softmax-dim-process-title">
+              <div class="panel-heading"><h4 id="softmax-dim-process-title">当前分组的计算过程</h4></div>
+              <div role="status"><p class="formula" id="softmax-dim-selection"></p><p class="formula" id="softmax-dim-denominator"></p></div>
+              <div class="activation-table-wrap" tabindex="0" aria-label="所选分组的指数、分母和输出概率">
+                <table class="activation-table"><thead><tr><th scope="col">位置</th><th scope="col">xᵢ</th><th scope="col">xᵢ − m</th><th scope="col">exp(xᵢ − m)</th><th scope="col">pᵢ</th></tr></thead><tbody id="softmax-dim-steps"></tbody></table>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="softmax-dim-code-title">
+              <div class="panel-heading"><h4 id="softmax-dim-code-title">PyTorch API 与概率求和验证</h4></div>
+              <pre class="forward-code" tabindex="0" aria-labelledby="softmax-dim-code-title"><code id="softmax-dim-code"></code></pre>
+            </section>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="activation-section" id="softmax-tensors" aria-labelledby="softmax-tensors-title">
+      <div class="activation-heading"><h2 id="softmax-tensors-title">多维张量 Softmax</h2><a href="#activation-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>Softmax 保留张量形状。只要最后一维存放类别得分，就可以统一写 dim=-1。</strong></p>
+      <p class="definition">正向索引从 0 开始，反向索引从 −1 向前数。沿最后一维归一化时，其他维度的每种索引组合都对应一组独立分布。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="softmax-tensor-controls">
+          <div class="panel-heading"><h3>张量维数与各维大小</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="select-field"><label for="softmax-rank">张量维数</label><div class="select-wrap"><select id="softmax-rank" name="rank"><option value="1">一维</option><option value="2">二维</option><option value="3" selected>三维</option></select></div></div>
+            <div class="range-field" data-tensor-axis><label for="softmax-size-0">维度 0 大小</label><output data-value-for="size0" for="softmax-size-0">2</output><input id="softmax-size-0" name="size0" type="range" min="1" max="6" value="2"></div>
+            <div class="range-field" data-tensor-axis><label for="softmax-size-1">维度 1 大小</label><output data-value-for="size1" for="softmax-size-1">3</output><input id="softmax-size-1" name="size1" type="range" min="1" max="6" value="3"></div>
+            <div class="range-field" data-tensor-axis><label for="softmax-size-2">维度 2 大小</label><output data-value-for="size2" for="softmax-size-2">4</output><input id="softmax-size-2" name="size2" type="range" min="1" max="6" value="4"></div>
+            <div class="range-field"><label for="softmax-linear-out">Linear 输出特征数</label><output data-value-for="linearOut" for="softmax-linear-out">5</output><input id="softmax-linear-out" name="linearOut" type="range" min="1" max="8" value="5"></div>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <section class="panel" aria-labelledby="softmax-tensor-shape-title">
+            <div class="panel-heading"><h3 id="softmax-tensor-shape-title">形状与维度索引</h3></div>
+            <dl class="readouts" role="status">
+              <div><dt>输入张量形状</dt><dd id="softmax-tensor-input-shape"></dd></div>
+              <div><dt>输出张量形状</dt><dd id="softmax-tensor-output-shape"></dd></div>
+              <div><dt>dim=-1 的正向索引</dt><dd id="softmax-tensor-axis"></dd></div>
+              <div><dt>独立概率分布数量</dt><dd id="softmax-tensor-groups"></dd></div>
+              <div><dt>每组的类别数量</dt><dd id="softmax-tensor-classes"></dd></div>
+            </dl>
+            <div class="activation-table-wrap" tabindex="0" aria-label="各维度的正反向索引和大小">
+              <table class="activation-table"><thead><tr><th scope="col">正向索引</th><th scope="col">反向索引</th><th scope="col">大小</th></tr></thead><tbody id="softmax-tensor-indices"></tbody></table>
+            </div>
+            <p class="hint activation-result" id="softmax-tensor-group-note"></p>
+          </section>
+          <section class="panel" aria-labelledby="softmax-tensor-linear-title">
+            <div class="panel-heading"><h3 id="softmax-tensor-linear-title">Linear 接 Softmax 的形状变化</h3></div>
+            <div class="tensor-flow tensor-flow-chain">
+              <div class="tensor-node"><span>输入特征</span><div class="tensor-shape" id="softmax-chain-input"></div></div>
+              <div class="flow-operator"><code>nn.Linear</code><span aria-hidden="true">→</span></div>
+              <div class="tensor-node"><span>类别得分</span><div class="tensor-shape" id="softmax-chain-logits"></div></div>
+              <div class="flow-operator"><code>Softmax</code><span aria-hidden="true">→</span></div>
+              <div class="tensor-node"><span>类别概率</span><div class="tensor-shape" id="softmax-chain-probabilities"></div></div>
+            </div>
+            <p class="hint activation-result" id="softmax-chain-note"></p>
+          </section>
+          <section class="panel" aria-labelledby="softmax-tensor-code-title">
+            <div class="panel-heading"><h3 id="softmax-tensor-code-title">PyTorch 张量与连续计算</h3></div>
+            <pre class="forward-code" tabindex="0" aria-labelledby="softmax-tensor-code-title"><code id="softmax-tensor-code"></code></pre>
           </section>
         </div>
       </div>

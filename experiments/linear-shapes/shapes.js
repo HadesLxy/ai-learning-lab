@@ -2,6 +2,7 @@
   'use strict';
 
   const form = document.querySelector('#shape-controls');
+  const { renderTensorShape, shapeTuple } = Lab;
   const fields = form.elements;
   const displays = Object.fromEntries([
     'input-shape', 'output-shape', 'input-tuple', 'output-tuple', 'linear-constructor',
@@ -11,12 +12,6 @@
 
   function show(id, value) {
     displays[id].textContent = value;
-  }
-
-  function shapeDiagram(id, dimensions, label) {
-    const shape = displays[id];
-    for (const [index, value] of dimensions.entries()) shape.children[index].textContent = value;
-    shape.setAttribute('aria-label', `${label} ${dimensions.join('，')}`);
   }
 
   Lab.bindControls(form, () => {
@@ -29,10 +24,12 @@
     // 权重按输出特征、输入特征存储，每个输出特征对应一个偏置。
     const parameters = output * input + (hasBias ? output : 0);
 
-    shapeDiagram('input-shape', [first, second, input], '输入形状');
-    shapeDiagram('output-shape', [first, second, output], '输出形状');
-    show('input-tuple', `(${first}, ${second}, ${input})`);
-    show('output-tuple', `(${first}, ${second}, ${output})`);
+    const inputShape = [first, second, input];
+    const outputShape = [first, second, output];
+    renderTensorShape(displays['input-shape'], inputShape, '输入形状');
+    renderTensorShape(displays['output-shape'], outputShape, '输出形状');
+    show('input-tuple', shapeTuple(inputShape));
+    show('output-tuple', shapeTuple(outputShape));
     show('linear-constructor', `nn.Linear(in_features=${input}, out_features=${output}, bias=${hasBias ? 'True' : 'False'})`);
     show('vector-count', vectors);
     show('parameter-count', parameters);

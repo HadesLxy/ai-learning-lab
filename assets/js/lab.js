@@ -66,6 +66,19 @@
     return vector.reduce((sum, value, index) => sum + value * weights[index], 0);
   }
 
+  function shapeTuple(dimensions) {
+    return `(${dimensions.join(', ')}${dimensions.length === 1 ? ',' : ''})`;
+  }
+
+  function renderTensorShape(element, dimensions, label) {
+    // 维数不变时更新已有标记，切换维数时才重新创建。
+    if (element.children.length !== dimensions.length) {
+      element.replaceChildren(...dimensions.map(() => document.createElement('span')));
+    }
+    dimensions.forEach((value, index) => { element.children[index].textContent = value; });
+    element.setAttribute('aria-label', `${label} ${dimensions.join('，')}`);
+  }
+
   function bindControls(form, render) {
     function update() {
       for (const output of form.querySelectorAll('[data-value-for]')) {
@@ -83,5 +96,5 @@
     update();
   }
 
-  window.Lab = { format, factor, addBias, dot, bindControls };
+  window.Lab = { format, factor, addBias, dot, bindControls, shapeTuple, renderTensorShape };
 })();
