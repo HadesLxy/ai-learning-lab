@@ -326,6 +326,31 @@ button.network-node:hover { border-color: var(--violet); }
 .activation-definitions dt { font-family: var(--mono); font-size: .875rem; }
 .activation-definitions dd { margin: 0; color: var(--muted); }
 
+/* 综合实验中，结构节点与计算步骤使用各自的标记。 */
+.network-stage-controls { padding: .65rem .75rem .75rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--canvas); }
+.network-stage-controls legend { padding-inline: .25rem; }
+.topology-scroller { overflow-x: auto; border: 1px solid var(--border); border-radius: .65rem; background-color: var(--canvas); }
+.topology-canvas { display: block; width: 100%; min-width: var(--topology-width, 288px); height: 15.5rem; }
+.network-readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.network-module { display: inline-block; padding: .15rem .35rem; border-radius: .28rem; }
+.network-module-linear { background: var(--blue-soft); color: var(--blue); }
+.network-module-activation { background: var(--accent-soft); color: var(--accent); }
+.network-module-prediction { background: var(--violet-soft); color: var(--violet); }
+
+/* 思路图用分支线和连续节点显示各条设计线索。 */
+.roadmap-origin { position: relative; max-width: 48rem; margin: 1rem auto 0; }
+.roadmap-origin::after { position: absolute; inset: 100% auto auto 50%; height: 1.1rem; border-left: 1px solid var(--border); content: ""; }
+.roadmap-origin p { margin-top: .65rem; }
+.roadmap-branches { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 1rem; margin-top: 2rem; }
+.roadmap-branches::before { position: absolute; inset: -1rem calc((100% - 2rem) / 6) auto; border-top: 1px solid var(--border); content: ""; }
+.roadmap-branch { position: relative; }
+.roadmap-branch::before { position: absolute; inset: -1rem auto 100% 50%; border-left: 1px solid var(--border); content: ""; }
+.roadmap-origin a, .roadmap-steps a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.roadmap-steps { display: grid; gap: .9rem; margin: 1rem 0 0 .3rem; padding: 0 0 0 .9rem; border-left: 1px solid var(--border); list-style: none; }
+.roadmap-steps li { position: relative; }
+.roadmap-steps li::before { position: absolute; top: .55rem; left: -1.17rem; width: .48rem; height: .48rem; border: 1px solid var(--accent); border-radius: 50%; background: var(--surface); content: ""; }
+.roadmap-steps p { margin-top: .25rem; color: var(--muted); }
+
 @media (max-width: 60rem) {
   .paired-plots { grid-template-columns: minmax(0, 1fr); }
 }
@@ -343,6 +368,8 @@ button.network-node:hover { border-color: var(--violet); }
   .hero-diagram { max-width: 34rem; }
   .header-inner, .footer-inner { min-height: 3.8rem; }
   .site-nav { gap: .55rem; }
+  .roadmap-branches { grid-template-columns: minmax(0, 1fr); gap: .65rem; margin-top: .85rem; padding-left: .75rem; border-left: 1px solid var(--border); }
+  .roadmap-origin::after, .roadmap-branches::before, .roadmap-branch::before { display: none; }
 }
 
 @media (max-width: 33rem) {
@@ -351,6 +378,7 @@ button.network-node:hover { border-color: var(--violet); }
   .tensor-shape { gap: .05rem; padding: .25rem; }
   .tensor-flow-chain { grid-template-columns: 1fr; gap: .65rem; }
   .tensor-flow-chain .flow-operator span { transform: rotate(90deg); }
+  .network-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .diagram-bar, .diagram-caption { padding-inline: .65rem; }
   .weight-comparison { grid-template-columns: minmax(0, 1fr); }
   .matrix-editor legend .hint { display: block; }

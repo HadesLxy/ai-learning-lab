@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="配置全连接神经网络，对照 PyTorch 模块与张量形状，为不同任务选择输出转换。">
+  <title>神经网络结构与激活函数选择 · AI Learning Lab</title>
+  <script src="../../assets/js/lab.js"></script>
+  <link rel="stylesheet" href="../../assets/css/styles.css">
+  <script src="../../assets/js/activations.js" defer></script>
+  <script src="./network-lab.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">✳</span>AI Learning Lab</a>
+      <nav class="site-nav" aria-label="站点导航">
+        <a href="../../index.html#experiments">实验目录</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换为浅色主题"><span aria-hidden="true">☀</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell lab" id="main">
+    <nav class="breadcrumbs" aria-label="当前位置">
+      <a href="../../index.html#experiments">深度学习</a><span aria-hidden="true">/</span>
+      <a href="../activation-functions/index.html">激活函数</a><span aria-hidden="true">/</span>
+      <span aria-current="page">神经网络结构与激活函数选择</span>
+    </nav>
+    <div class="lab-intro">
+      <h1>神经网络结构与激活函数选择</h1>
+      <p class="takeaway"><strong>隐藏层可以用激活函数表达非线性，输出端按任务把原始结果转成可读的预测。</strong></p>
+      <p class="definition">深度学习笔记第 3.28～3.31 节。配置一个全连接网络，查看每一步的形状，再为不同任务解释输出。</p>
+    </div>
+    <nav class="activation-index" id="network-index" aria-label="综合实验索引">
+      <a href="#network-structure">神经网络结构</a>
+      <a href="#network-output">输出层激活选择</a>
+      <a href="#activation-roadmap">激活函数设计思路</a>
+    </nav>
+    <noscript><p class="hint">开启 JavaScript 后可调整网络结构和预测得分。</p></noscript>
+
+    <section class="activation-section" id="network-structure" aria-labelledby="network-structure-title">
+      <div class="activation-heading"><h2 id="network-structure-title">神经网络结构</h2><a href="#network-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>图中的一个隐藏层通常由一次 Linear 变换和一次激活组成，在 PyTorch 中可以是两个模块。</strong></p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="network-structure-controls">
+          <div class="panel-heading"><h3>配置网络</h3><button class="button" type="button" data-reset>恢复结构默认值</button></div>
+          <div class="controls">
+            <div class="range-field"><label for="network-features">输入特征数</label><output data-value-for="features" for="network-features">4</output><input type="range" id="network-features" name="features" min="1" max="8" value="4"></div>
+            <div class="range-field"><label for="network-batch">批量大小 B</label><output data-value-for="batch" for="network-batch">2</output><input type="range" id="network-batch" name="batch" min="1" max="8" value="2"></div>
+            <div class="range-field"><label for="network-depth">隐藏层数量</label><output data-value-for="depth" for="network-depth">2</output><input type="range" id="network-depth" name="depth" min="0" max="4" value="2"></div>
+            <div class="controls" id="network-hidden-controls"></div>
+            <p class="hint" id="network-output-config"></p>
+            <a class="button" href="#network-output">设置输出任务</a>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <figure class="panel">
+            <figcaption class="panel-heading"><h3>全连接网络结构图</h3></figcaption>
+            <div class="topology-scroller diagram-grid" tabindex="0" aria-label="网络结构图，可横向滚动">
+              <canvas class="topology-canvas" id="network-diagram" role="img" aria-label="全连接网络的输入、隐藏层与输出。"></canvas>
+            </div>
+            <div class="legend"><span><i aria-hidden="true"></i>输入特征</span><span><i aria-hidden="true"></i>隐藏神经元</span><span><i aria-hidden="true"></i>输出神经元</span></div>
+            <p class="hint activation-result">每两列之间全连接。连线对应权重，偏置按输出神经元计数。</p>
+          </figure>
+          <section class="panel" aria-labelledby="network-modules-title">
+            <div class="panel-heading"><h3 id="network-modules-title">计算模块与张量形状</h3></div>
+            <dl class="readouts network-readouts" role="status">
+              <div><dt>图中的隐藏层</dt><dd id="network-hidden-count"></dd></div>
+              <div><dt>Sequential 模块数</dt><dd id="network-module-count"></dd></div>
+              <div><dt>可学习参数总量</dt><dd id="network-parameter-count"></dd></div>
+            </dl>
+            <div class="activation-table-wrap" tabindex="0" aria-label="逐模块的输入、输出形状和参数量">
+              <table class="activation-table network-module-table">
+                <thead><tr><th scope="col">结构位置</th><th scope="col">计算步骤</th><th scope="col">输入形状</th><th scope="col">输出形状</th><th scope="col">参数量</th></tr></thead>
+                <tbody id="network-module-rows"></tbody>
+              </table>
+            </div>
+            <p class="hint activation-result" id="network-parameter-formula">Linear 参数量 = 输入特征数 × 输出特征数 + 输出特征数。</p>
+            <p class="hint activation-result">Linear 转换最后一维。隐藏激活保持形状，所选 PReLU 每层增加一个共享参数。预测转换写在模型前向调用之后。</p>
+          </section>
+        </div>
+      </div>
+      <section class="panel activation-result" aria-labelledby="network-code-title">
+        <div class="panel-heading"><h3 id="network-code-title">PyTorch 模块构造与前向示例</h3></div>
+        <p class="hint">代码使用随机初始化的权重和全零输入，在评估模式执行一次前向传播，用于核对形状与参数数量。</p>
+        <pre class="forward-code" tabindex="0" aria-labelledby="network-code-title"><code id="network-code"></code></pre>
+      </section>
+    </section>
+
+    <section class="activation-section" id="network-output" aria-labelledby="network-output-title">
+      <div class="activation-heading"><h2 id="network-output-title">输出层激活函数选择</h2><a href="#network-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>二分类把一个得分变成正类概率，互斥多分类把一组得分变成概率分布，普通回归直接读出数值。</strong></p>
+      <p class="definition">在这里手动给定一个样本的输出得分，观察预测阶段的转换。实际训练时是否显式添加输出激活，要看损失函数接收的是原始得分还是转换后的结果。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="network-output-controls">
+          <div class="panel-heading"><h3>任务与原始输出</h3><button class="button" type="button" data-reset>恢复输出默认值</button></div>
+          <div class="controls">
+            <div class="select-field"><label for="network-task">预测任务</label><div class="select-wrap"><select name="task" id="network-task"><option value="binary">二分类</option><option value="multiclass" selected>互斥多分类</option><option value="regression">普通回归</option></select></div></div>
+            <div class="controls" id="network-binary-controls" hidden>
+              <div class="range-field"><label for="network-binary-score">原始得分 z</label><output data-value-for="binaryScore" for="network-binary-score">0.7</output><input type="range" id="network-binary-score" name="binaryScore" min="-12" max="12" step="0.1" value="0.7"></div>
+              <div class="range-field"><label for="network-threshold">正类判断阈值</label><output data-value-for="threshold" for="network-threshold">0.5</output><input type="range" id="network-threshold" name="threshold" min="0.01" max="0.99" step="0.01" value="0.5"></div>
+            </div>
+            <div class="controls" id="network-multiclass-controls">
+              <div class="range-field"><label for="network-classes">类别数量</label><output data-value-for="classes" for="network-classes">3</output><input type="range" id="network-classes" name="classes" min="2" max="6" value="3"></div>
+              <fieldset><legend>各类别的原始得分</legend><div class="controls" id="network-class-scores"></div></fieldset>
+            </div>
+            <div class="range-field" id="network-regression-controls" hidden><label for="network-regression-score">原始数值 z</label><output data-value-for="regressionScore" for="network-regression-score">2.3</output><input type="range" id="network-regression-score" name="regressionScore" min="-12" max="12" step="0.1" value="2.3"></div>
+          </div>
+        </form>
+        <section class="panel" aria-labelledby="network-prediction-title">
+          <div class="panel-heading"><h3 id="network-prediction-title">预测结果</h3><span class="hint" id="network-output-method"></span></div>
+          <p class="formula" id="network-prediction-formula"></p>
+          <ul class="probability-bars activation-result" id="network-probability-bars" aria-label="类别概率分布"></ul>
+          <dl class="readouts activation-result" id="network-prediction-readouts" role="status"></dl>
+          <p class="hint activation-result" id="network-prediction-note"></p>
+        </section>
+      </div>
+    </section>
+
+    <section class="activation-section" id="activation-roadmap" aria-labelledby="activation-roadmap-title">
+      <div class="activation-heading"><h2 id="activation-roadmap-title">激活函数设计思路</h2><a href="#network-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>从表达非线性出发，可以沿三条线理解激活函数：平滑输出、改善梯度传播、解释预测。</strong></p>
+      <article class="panel roadmap-origin">
+        <h3><a href="../activation-functions/index.html#composition">起点：给网络加入非线性</a></h3>
+        <p>连续施加仿射变换仍是一次仿射变换。用列向量记法，<code>W₂(W₁x + b₁) + b₂ = (W₂W₁)x + (W₂b₁ + b₂)</code>。在层间加入非线性，网络才有机会表达弯曲的关系与复杂的决策边界。</p>
+      </article>
+      <div class="roadmap-branches">
+        <section class="panel roadmap-branch" aria-labelledby="roadmap-smooth-title">
+          <h3 id="roadmap-smooth-title">平滑与输出中心</h3>
+          <ol class="roadmap-steps">
+            <li><a href="../activation-functions/index.html#curves">阶跃函数 → Sigmoid</a><p>把突然跳变的阈值变成平滑过渡，输入有变化时可通过导数描述输出变化。</p></li>
+            <li><a href="../activation-functions/index.html#sigmoid-to-tanh">Sigmoid → Tanh</a><p>对 Sigmoid 缩放并平移，得到以 0 为中心的输出。两端仍会饱和。</p></li>
+          </ol>
+        </section>
+        <section class="panel roadmap-branch" aria-labelledby="roadmap-gradient-title">
+          <h3 id="roadmap-gradient-title">梯度与曲线形状</h3>
+          <ol class="roadmap-steps">
+            <li><a href="../activation-functions/index.html#gradient-product">ReLU 的正半轴</a><p>正输入处的导数为 1，这个激活因子不会缩小梯度。完整梯度还受到权重和其他计算的影响。</p></li>
+            <li><a href="../activation-functions/index.html#relu-variants">为负半轴保留斜率</a><p>Leaky ReLU 预设斜率，PReLU 可学习斜率，RReLU 在训练时采样斜率。负输入也可以传递梯度。</p></li>
+            <li><a href="../activation-functions/index.html#elu-smoothness">ELU</a><p>用指数曲线形成有下界的负半轴。α=1 时，原点的一阶导数也连续。</p></li>
+            <li><a href="../activation-functions/index.html#silu-gelu">SiLU 与 GELU</a><p>分别用 Sigmoid 和正态累积概率对输入做平滑加权。</p></li>
+            <li><a href="../activation-functions/index.html#softplus-sigmoid">Softplus</a><p>平滑近似 ReLU，导数按 Sigmoid 从接近 0 过渡到接近 1。</p></li>
+          </ol>
+        </section>
+        <section class="panel roadmap-branch" aria-labelledby="roadmap-output-title">
+          <h3 id="roadmap-output-title">输出概率</h3>
+          <ol class="roadmap-steps">
+            <li><a href="../activation-functions/index.html#softmax-dimensions">Softmax</a><p>沿类别维归一化，让互斥类别共享一组总和为 1 的概率。</p></li>
+          </ol>
+        </section>
+      </div>
+    </section>
+
+    <nav class="cross-nav" aria-label="相关实验"><a class="button" href="../activation-functions/index.html#activation-index">激活函数实验索引</a><a class="button" href="../linear-matmul/index.html">全连接层前向传播</a><a class="button" href="../linear-shapes/index.html">全连接层张量形状转换</a></nav>
+  </main>
+  <footer class="site-footer"><div class="shell footer-inner"><span>AI Learning Lab</span><a href="#main">返回顶部</a></div></footer>
+</body>
+</html>
