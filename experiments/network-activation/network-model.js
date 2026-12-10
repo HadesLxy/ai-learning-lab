@@ -4,13 +4,14 @@
   const { activations, dot, elu, rectifier, shapeTuple, softmax } = Lab;
   const elementwise = (apply) => (vector) => vector.map(apply);
   const sigmoid = activations.sigmoid.apply;
+  const preluInitial = 0.25;
   const activationOptions = [
     { label: '无激活' },
     { label: 'ReLU', code: 'nn.ReLU()', fn: 'torch.relu', apply: elementwise(activations.relu.apply) },
     { label: 'Sigmoid', code: 'nn.Sigmoid()', fn: 'torch.sigmoid', apply: elementwise(sigmoid) },
     { label: 'Tanh', code: 'nn.Tanh()', fn: 'torch.tanh', apply: elementwise(Math.tanh) },
     { label: 'Leaky ReLU', code: 'nn.LeakyReLU(negative_slope=0.01)', fn: 'F.leaky_relu', args: ', negative_slope=0.01', apply: elementwise(rectifier(0.01).apply) },
-    { label: 'PReLU', code: 'nn.PReLU(num_parameters=1, init=0.25)', fn: 'torch.prelu', parameters: 1, apply: elementwise(rectifier(0.25).apply) },
+    { label: 'PReLU', code: `nn.PReLU(num_parameters=1, init=${preluInitial})`, fn: 'torch.prelu', parameters: 1, apply: elementwise(rectifier(preluInitial).apply) },
     { label: 'RReLU', code: 'nn.RReLU(lower=1/8, upper=1/3)', fn: 'F.rrelu', args: ', lower=1/8, upper=1/3, training=self.training', apply: elementwise(rectifier((1/8 + 1/3) / 2).apply) },
     { label: 'ELU', code: 'nn.ELU(alpha=1.0)', fn: 'F.elu', args: ', alpha=1.0', apply: elementwise(elu(1).apply) },
     { label: 'SiLU', code: 'nn.SiLU()', fn: 'F.silu', apply: elementwise(activations.silu.apply) },
@@ -44,6 +45,36 @@
     });
   }
 
+  function registeredParameters(steps, activationStyle) {
+    const direct = [];
+    const nested = [];
+    for (const step of steps) {
+      if (step.type === 'linear') {
+        nested.push(
+          { key: `${step.name}.weight`, owner: step.name, member: 'weight', kind: 'weight', shape: [step.output, step.input], values: step.weight },
+          { key: `${step.name}.bias`, owner: step.name, member: 'bias', kind: 'bias', shape: [step.output], values: step.bias },
+        );
+      } else if (step.parameters) {
+        const childModule = activationStyle === 'module';
+        const key = childModule ? `${step.name}.weight` : `${step.name}_weight`;
+        const collection = childModule ? nested : direct;
+        collection.push({ key, owner: childModule ? step.name : '', member: childModule ? 'weight' : key, kind: 'weight', shape: [1], values: [preluInitial] });
+      }
+    }
+    // PyTorch 先枚举模型自身注册的参数，再按注册顺序访问各子模块。
+    return [...direct, ...nested];
+  }
+
+  function parameterCounts(parameters) {
+    const counts = { tensors: parameters.length, weight: 0, bias: 0, total: 0 };
+    for (const { shape, kind } of parameters) {
+      const size = shape.reduce((product, dimension) => product * dimension, 1);
+      counts[kind] += size;
+      counts.total += size;
+    }
+    return counts;
+  }
+
   const pythonList = (values) => JSON.stringify(values).replaceAll(',', ', ');
 
   function pythonExample({ steps, shape, vectors, parameters, activationStyle, variableStyle }) {
@@ -60,7 +91,7 @@
         call = `self.${step.name}(${input})`;
       } else if (step.parameters) {
         // 函数式 PReLU 仍需注册可学习斜率，参数数量与模块写法相同。
-        declarations.push(`        self.${step.name}_weight = nn.Parameter(torch.full((1,), 0.25))`);
+        declarations.push(`        self.${step.name}_weight = nn.Parameter(torch.full((1,), ${preluInitial}))`);
         call = `${step.activation.fn}(${input}, self.${step.name}_weight)`;
       } else call = `${step.activation.fn}(${input}${step.activation.args ?? ''})`;
 
@@ -93,5 +124,5 @@
     return { prefix, body, suffix, asModule };
   }
 
-  Lab.networkModel = { activationOptions, outputActivations, linearParameters, evaluate, pythonExample };
+  Lab.networkModel = { activationOptions, outputActivations, linearParameters, evaluate, registeredParameters, parameterCounts, pythonExample };
 })();

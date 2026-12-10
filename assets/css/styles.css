@@ -356,6 +356,15 @@ button.network-node:hover { border-color: var(--violet); }
 .network-child span { color: var(--muted); font-weight: 400; font-size: .82rem; }
 .network-child[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
+/* 参数树的叶子与状态字典的键共享选中样式。 */
+.parameter-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.parameter-tree, .parameter-tree ul { display: grid; gap: .4rem; margin: .45rem 0 0 .35rem; padding-left: .65rem; border-left: 1px solid var(--border); list-style: none; }
+.parameter-tree summary { cursor: pointer; padding-block: .3rem; font-family: var(--mono); }
+.parameter-tree summary:hover { color: var(--accent); }
+.parameter-leaf { width: 100%; justify-content: space-between; gap: .4rem; text-align: left; }
+.parameter-leaf[aria-pressed="true"], .parameter-key[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.parameter-output { max-height: 24rem; }
+
 /* 思路图用分支线和连续节点显示各条设计线索。 */
 .roadmap-origin { position: relative; max-width: 48rem; margin: 1rem auto 0; }
 .roadmap-origin::after { position: absolute; inset: 100% auto auto 50%; height: 1.1rem; border-left: 1px solid var(--border); content: ""; }
@@ -384,6 +393,7 @@ button.network-node:hover { border-color: var(--violet); }
   .activation-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero, .lab-layout, .matrix-lab { grid-template-columns: minmax(0, 1fr); }
   .network-forward-grid { grid-template-columns: minmax(0, 1fr); }
+  .parameter-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { padding-block: 2.4rem; }
   .hero-diagram { max-width: 34rem; }
   .header-inner, .footer-inner { min-height: 3.8rem; }

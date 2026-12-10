@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../../assets/css/styles.css">
   <script src="../../assets/js/activations.js" defer></script>
   <script src="./network-model.js" defer></script>
+  <script src="./network-parameters.js" defer></script>
   <script src="./network-lab.js" defer></script>
 </head>
 <body>
@@ -32,11 +33,12 @@
     <div class="lab-intro">
       <h1>神经网络结构与激活函数选择</h1>
       <p class="takeaway"><strong>隐藏层可以用激活函数表达非线性，输出端按任务把原始结果转成可读的预测。</strong></p>
-      <p class="definition">深度学习笔记第 3.28～3.31 节与第 4.1～4.14 节。配置全连接网络，核对不同维度的数值前向，再比较二分类输出方式。</p>
+      <p class="definition">深度学习笔记第 3.28～3.31 节与第 4.1～4.20 节。配置全连接网络，核对数值前向，查看参数与状态字典。</p>
     </div>
     <nav class="activation-index network-index" id="network-index" aria-label="综合实验索引">
       <a href="#network-structure">神经网络结构</a>
       <a href="#network-forward">自定义模型与前向传播</a>
+      <a href="#network-parameters">模型参数与状态字典</a>
       <a href="#network-classifier">二分类输出对比</a>
       <a href="#network-output">输出层激活选择</a>
       <a href="#activation-roadmap">激活函数设计思路</a>
@@ -151,6 +153,70 @@
           <ol class="network-children" id="network-module-children" aria-label="注册的子模块"></ol>
         </div>
       </figure>
+    </section>
+
+    <section class="activation-section" id="network-parameters" aria-labelledby="network-parameters-title">
+      <div class="activation-heading"><h2 id="network-parameters-title">模型参数与状态字典查看器</h2><a href="#network-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>一个 Parameter 对象可以包含许多标量。用不同 API 查看时，这些数值来自同一个模型。</strong></p>
+      <p class="definition">对应笔记第 4.15～4.20 节，模拟 PyTorch 的参数读取。修改结构后，参数树、统计和示例会同步更新。运行这些示例前，先执行上方的模型代码创建 <code>model</code>。</p>
+      <dl class="readouts parameter-stats activation-result" role="status">
+        <div><dt>Parameter 张量对象</dt><dd id="parameter-tensor-count"></dd></div>
+        <div><dt>权重标量</dt><dd id="parameter-weight-count"></dd></div>
+        <div><dt>偏置标量</dt><dd id="parameter-bias-count"></dd></div>
+        <div><dt>标量参数总量</dt><dd id="parameter-scalar-count"></dd></div>
+      </dl>
+      <div class="lab-layout activation-layout">
+        <section class="panel" aria-labelledby="parameter-tree-title">
+          <div class="panel-heading"><h3 id="parameter-tree-title">参数层级</h3><button class="button" id="parameter-reset" type="button">恢复查看默认值</button></div>
+          <p class="mono">model</p>
+          <ul class="parameter-tree" id="parameter-tree" aria-label="模型中注册的参数"></ul>
+        </section>
+        <div class="lab-stack">
+          <section class="panel" aria-labelledby="parameter-method-title">
+            <div class="panel-heading"><h3 id="parameter-method-title">查看方式</h3></div>
+            <div class="select-wrap"><select id="parameter-method" aria-labelledby="parameter-method-title"><option value="attribute">逐层逐个查看参数</option><option value="parameters">model.parameters()</option><option value="named">model.named_parameters()</option><option value="state">model.state_dict()</option></select></div>
+            <p class="formula activation-result" id="parameter-return-type"></p>
+            <p class="hint" id="parameter-return-note"></p>
+          </section>
+          <section class="panel" id="parameter-detail" aria-labelledby="parameter-detail-title">
+            <div class="panel-heading"><h3 id="parameter-detail-title">当前张量</h3><code id="parameter-selected-key"></code></div>
+            <dl class="readouts" role="status">
+              <div><dt>对象类型</dt><dd id="parameter-selected-type"></dd></div>
+              <div><dt>张量形状</dt><dd id="parameter-selected-shape"></dd></div>
+              <div><dt>标量元素数量</dt><dd id="parameter-selected-count"></dd></div>
+              <div><dt><code>requires_grad</code></dt><dd id="parameter-selected-grad"></dd></div>
+            </dl>
+            <pre class="forward-code" tabindex="0" aria-label="当前张量的具体数值"><code id="parameter-selected-values"></code></pre>
+          </section>
+        </div>
+      </div>
+      <section class="panel activation-result" id="parameter-state-panel" aria-labelledby="parameter-state-title" hidden>
+        <div class="panel-heading"><h3 id="parameter-state-title">状态字典 Key–Value</h3></div>
+        <p class="hint">点击键可在当前张量面板查看完整值。字典默认使用脱离梯度跟踪的张量，张量仍与模型参数共享底层存储。</p>
+        <div class="activation-table-wrap" tabindex="0" aria-label="状态字典的键与张量值">
+          <table class="activation-table"><thead><tr><th scope="col">键（Key）</th><th scope="col">值（Tensor 形状及数值预览）</th></tr></thead><tbody id="parameter-state-rows"></tbody></table>
+        </div>
+      </section>
+      <div class="network-forward-grid activation-result">
+        <section class="panel" aria-labelledby="parameter-code-title">
+          <div class="panel-heading"><h3 id="parameter-code-title">Python 查看示例</h3></div>
+          <pre class="forward-code" tabindex="0" aria-labelledby="parameter-code-title"><code id="parameter-example-code"></code></pre>
+        </section>
+        <section class="panel" aria-labelledby="parameter-result-title">
+          <div class="panel-heading"><h3 id="parameter-result-title">模拟输出</h3></div>
+          <pre class="forward-code parameter-output" tabindex="0" aria-labelledby="parameter-result-title"><code id="parameter-example-output"></code></pre>
+        </section>
+      </div>
+      <section class="panel activation-result" aria-labelledby="parameter-type-title">
+        <div class="panel-heading"><h3 id="parameter-type-title">返回对象怎么读</h3></div>
+        <dl class="activation-definitions">
+          <div><dt>Parameter</dt><dd>Tensor 的子类。作为 Module 的属性时会注册为模型参数。此处模型参数的 <code>requires_grad=True</code>。</dd></div>
+          <div><dt>Tensor</dt><dd>存放有形状的数值。默认状态字典中的这些值是 <code>requires_grad=False</code> 的 Tensor，模型原本的 Parameter 仍保留自己的属性。</dd></div>
+          <div><dt>Iterator</dt><dd>一次产生一个元素。PyTorch 的这两个参数迭代器以 Python generator 实现，遍历完后可再次调用方法获取新的迭代器。</dd></div>
+          <div><dt>Tuple</dt><dd><code>named_parameters()</code> 每次产生一个有序二元组 <code>(名称, Parameter)</code>，可直接解包。</dd></div>
+          <div><dt>OrderedDict</dt><dd><code>state_dict()</code> 默认返回按插入顺序保留键值项的映射，既能存模型参数，也能存持久化缓冲区。当前模型没有额外的持久化缓冲区。它是浅拷贝，其中的张量仍引用模型状态。</dd></div>
+        </dl>
+      </section>
     </section>
 
     <section class="activation-section" id="network-classifier" aria-labelledby="network-classifier-title">

@@ -2,7 +2,7 @@
   'use strict';
 
   const { activations, softmax, bindControls, shapeTuple, format } = Lab;
-  const { activationOptions: hiddenActivations, outputActivations, linearParameters, evaluate, pythonExample } = Lab.networkModel;
+  const { activationOptions: hiddenActivations, outputActivations, linearParameters, evaluate, registeredParameters, parameterCounts, pythonExample } = Lab.networkModel;
   const byId = (id) => document.getElementById(id);
   const write = (id, value) => { byId(id).textContent = value; };
   const formatPercent = (value) => `${value > 0 && value < 0.000001 ? value.toExponential(3).replace('-', '−') : format(value)}%`;
@@ -296,20 +296,14 @@
       diagramLayers.push({ title: name, width, ink: 'accent' });
     });
     const outputFanIn = width;
-    addLinear('输出层', depth + 1, 'output', featuresOut);
+    addLinear('输出层', depth + 1, 'out', featuresOut);
     addActivation('输出层', depth + 1, 'output_activation', outputActivations[fields.outputActivation.value]);
     diagramLayers.push({ title: '输出', width: featuresOut, ink: 'violet' });
     diagram.style.setProperty('--topology-width', `${Math.max(288, diagramLayers.length * 80)}px`);
 
-    const parameters = steps.reduce((sum, step) => sum + step.parameters, 0);
-    const biases = steps.reduce((sum, step) => sum + (step.bias?.length ?? 0), 0);
     write('network-hidden-count', depth);
     write('network-module-count', steps.length);
-    write('network-parameter-count', parameters);
-    write('network-weight-count', parameters - biases);
-    write('network-bias-count', biases);
     write('network-last-axis', rank - 1);
-    write('network-parameter-formula', `Linear 参数量 = (输入特征数 + 1) × 输出特征数。当前总量 = ${steps.filter((step) => step.parameters > 0).map((step) => step.parameters).join(' + ')} = ${parameters}。`);
     write('network-output-config', `${shapeTuple(shape)} → ${shapeTuple([...leading, featuresOut])} · dim=-1 对应 dim=${rank - 1}`);
     const examples = [[], [10], [10, 5]].map((prefix) => {
       const item = document.createElement('li');
@@ -317,12 +311,25 @@
       return item;
     });
     byId('network-shape-examples').replaceChildren(...examples);
-    modelView = { shape, leading, steps, parameters, outputFanIn };
+    modelView = { shape, leading, steps, outputFanIn };
     selectedStep = 0;
     setPositions(shape);
+    syncParameters();
     refreshExample();
     renderComparison();
     codeView.parentElement.scrollTop = 0;
+  }
+
+  function syncParameters() {
+    const registry = registeredParameters(modelView.steps, activationStyle.value);
+    const counts = parameterCounts(registry);
+    modelView.parameters = counts.total;
+    write('network-parameter-count', counts.total);
+    write('network-weight-count', counts.weight);
+    write('network-bias-count', counts.bias);
+    const terms = modelView.steps.filter((step) => step.parameters > 0).map((step) => step.parameters);
+    write('network-parameter-formula', `Linear 参数量 = (输入特征数 + 1) × 输出特征数。当前总量 = ${terms.join(' + ')} = ${counts.total}。`);
+    Lab.parameterViewer.update(registry, counts);
   }
 
   function moduleChild(step, index) {
@@ -605,7 +612,11 @@
     syncInputFields();
     refreshExample(true);
   });
-  for (const select of [activationStyle, variableStyle]) select.addEventListener('input', () => refreshExample(true));
+  activationStyle.addEventListener('input', () => {
+    syncParameters();
+    refreshExample(true);
+  });
+  variableStyle.addEventListener('input', () => refreshExample(true));
   bindControls(structureForm, renderStructure);
   bindControls(outputForm, renderOutput);
   bindControls(compareForm, renderComparison);
