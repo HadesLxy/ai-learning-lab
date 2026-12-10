@@ -338,7 +338,10 @@ button.network-node:hover { border-color: var(--violet); }
 .network-module-activation { background: var(--accent-soft); color: var(--accent); }
 .network-forward-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 1rem; align-items: start; }
 .network-code-scroll { max-height: 30rem; }
-.network-code-scroll [aria-current="step"] { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 .15rem var(--accent-soft); }
+.network-code-scroll [aria-current="step"], .network-loop-code [aria-current="step"] { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 .15rem var(--accent-soft); }
+.network-loop-code .is-running { color: var(--accent); }
+.network-loop-code + .hint { margin-top: .65rem; }
+.sequential-topology { overflow: auto; line-height: 1.4; white-space: pre; }
 .network-code-styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
 .network-feature-fields { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
 .network-shape-examples { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin-bottom: 0; list-style: none; }

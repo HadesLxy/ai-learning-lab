@@ -14,7 +14,7 @@
   const methods = {
     attribute: {
       type: 'Parameter',
-      note: '通过属性访问一个已注册的参数对象。例如 model.linear1.weight 是线性层的权重张量。',
+      note: '通过模块属性或容器索引访问一个已注册的 Parameter 对象。',
     },
     parameters: {
       type: 'Iterator[Parameter] · generator',
@@ -105,7 +105,7 @@
 
   function renderExample(mode, selected) {
     if (mode === 'attribute') {
-      write('parameter-example-code', `# 直接读取这个 Parameter\nparam = model.${selected.key}\nprint(type(param).__name__, tuple(param.shape),\n      param.numel(), param.requires_grad)\nprint(param)`);
+      write('parameter-example-code', `# 直接读取这个 Parameter\nparam = ${selected.access}\nprint(type(param).__name__, tuple(param.shape),\n      param.numel(), param.requires_grad)\nprint(param)`);
       write('parameter-example-output', `Parameter ${shapeTuple(selected.shape)} ${scalarCount(selected)} True\nParameter containing:\ntensor(${tensorValues(selected)}, dtype=torch.float64,\n       requires_grad=True)`);
       return;
     }

@@ -10,6 +10,7 @@
   <script src="../../assets/js/activations.js" defer></script>
   <script src="../../assets/js/diagrams.js" defer></script>
   <script src="./network-model.js" defer></script>
+  <script src="./network-containers.js" defer></script>
   <script src="./network-parameters.js" defer></script>
   <script src="./network-lab.js" defer></script>
 </head>
@@ -39,6 +40,7 @@
     <nav class="activation-index network-index" id="network-index" aria-label="综合实验索引">
       <a href="#network-structure">神经网络结构</a>
       <a href="#network-forward">自定义模型与前向传播</a>
+      <a href="#network-sequential">Sequential 与模块注册</a>
       <a href="#network-parameters">模型参数与状态字典</a>
       <a href="#network-classifier">二分类输出对比</a>
       <a href="#network-output">输出层激活选择</a>
@@ -105,7 +107,7 @@
     </section>
 
     <section class="activation-section" id="network-forward" aria-labelledby="network-forward-title">
-      <div class="activation-heading"><h2 id="network-forward-title">自定义模型与分步前向传播</h2><a href="#network-index">返回实验索引</a></div>
+      <div class="activation-heading"><h2 id="network-forward-title">模型构建与分步前向传播</h2><a href="#network-index">返回实验索引</a></div>
       <p class="takeaway"><strong><code>__init__()</code> 定义并注册组件，<code>forward()</code> 决定输入依次经过哪些组件。</strong></p>
       <p class="definition">网页对整批输入执行数值前向，并展示选中位置的中间结果。权重和偏置是固定教学示例，生成的 PyTorch 使用相同数据。训练时会根据目标更新参数，属于后续内容。</p>
       <form class="panel activation-layout" id="network-values-controls">
@@ -115,7 +117,7 @@
         <p class="hint activation-result" id="network-values-note"></p>
       </form>
       <div class="network-forward-grid activation-layout">
-        <section class="panel" aria-labelledby="network-walkthrough-title">
+        <section class="panel" id="network-step-panel" tabindex="-1" aria-labelledby="network-walkthrough-title">
           <div class="panel-heading"><h3 id="network-walkthrough-title">前向步骤</h3><span class="hint" id="network-step-position" role="status"></span></div>
           <div class="step-controls" role="group" aria-label="前向传播步进控制">
             <button class="button" type="button" id="network-previous">上一步</button>
@@ -133,12 +135,21 @@
             <div><dt>模型参数总量</dt><dd id="network-step-total"></dd></div>
           </dl>
           <p class="hint activation-result" id="network-step-math"></p>
+          <div id="network-loop-source" class="activation-result" hidden>
+            <h4>Sequential.forward 源码节选</h4>
+            <pre class="forward-code network-loop-code"><code><span id="network-loop-iterate">for module in self:</span>
+    <span id="network-loop-call">input = module(input)</span>
+<span id="network-loop-return">return input</span></code></pre>
+            <p class="hint" id="network-loop-module"></p>
+            <p class="hint">每次调用的输出交给下一个模块。<a href="https://github.com/pytorch/pytorch/blob/v2.11.0/torch/nn/modules/container.py">查看 PyTorch 源码</a></p>
+          </div>
           <h4 class="activation-result">数值过程 · <span id="network-step-vector-label"></span></h4>
           <div id="network-step-numbers" class="network-step-numbers activation-result" aria-label="当前组件的逐步数值"></div>
         </section>
         <section class="panel" aria-labelledby="network-code-title">
-          <div class="panel-heading"><h3 id="network-code-title">PyTorch 自定义模型代码</h3><button class="button" type="button" id="network-copy-code">复制代码</button></div>
+          <div class="panel-heading"><h3 id="network-code-title">PyTorch 模型代码</h3><button class="button" type="button" id="network-copy-code">复制代码</button></div>
           <div class="network-code-styles">
+            <div class="select-field"><label for="network-build-mode">模型构建方式</label><div class="select-wrap"><select id="network-build-mode"><option value="custom">自定义 nn.Module</option><option value="modulelist">nn.ModuleList + for</option><option value="sequential">nn.Sequential</option></select></div></div>
             <div class="select-field"><label for="network-activation-style">激活定义</label><div class="select-wrap"><select id="network-activation-style"><option value="module">在 __init__() 声明模块</option><option value="function">在 forward() 调用函数</option></select></div></div>
             <div class="select-field"><label for="network-variable-style">前向变量</label><div class="select-wrap"><select id="network-variable-style"><option value="reuse">复用 x</option><option value="named">使用独立中间变量</option></select></div></div>
           </div>
@@ -150,10 +161,66 @@
         <figcaption class="panel-heading"><h3 id="network-module-tree-title">模型与子模块的嵌套关系</h3></figcaption>
         <p class="hint" id="network-registration-note">父模型和各个子模块都继承 <code>nn.Module</code>。点击子模块可查看对应的前向步骤。</p>
         <div class="network-module-tree activation-result">
-          <div class="network-tree-root"><code>CustomNetwork</code><span class="hint">父 Module</span></div>
+          <div class="network-tree-root"><code id="network-tree-model">CustomNetwork</code><span class="hint">父 Module</span></div>
           <ol class="network-children" id="network-module-children" aria-label="注册的子模块"></ol>
         </div>
       </figure>
+    </section>
+
+    <section class="activation-section" id="network-sequential" aria-labelledby="network-sequential-title">
+      <div class="activation-heading"><h2 id="network-sequential-title">nn.Sequential 顺序模型构建</h2><a href="#network-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>把模块按顺序交给 Sequential，它就会把上一步的输出接到下一步；每一步仍由子模块负责计算。</strong></p>
+      <p class="definition">对应笔记第 4.35～4.42 节。比较使用模块式激活的自定义模型与 Sequential，两者共用上方当前结构、样例权重和输入。浏览器计算示例前向数值，模块注册和报告以 PyTorch 的规则模拟。</p>
+      <div class="activation-presets"><button class="button" id="sequential-start" type="button">用课程模型演示 Sequential</button><a class="button" href="#network-forward">查看构建方式与代码</a></div>
+
+      <section class="panel activation-result" aria-labelledby="sequential-summary-title">
+        <div class="panel-heading"><h3 id="sequential-summary-title">有序模块映射与 Summary 对比</h3><a href="../model-summary/index.html#model-summary">空间估算实验</a></div>
+        <p class="hint">用位置参数构建时，Sequential 的 <code>_modules</code> 以注册顺序保存字符串键。两种模型的逐层形状和参数量相同。独立注册的激活会占报告中的一行，课程使用的 Tanh、ReLU 和 Softmax 各有 0 个参数。</p>
+        <div class="activation-table-wrap" tabindex="0" aria-label="Sequential 模块映射和两种模型的逐层报告">
+          <table class="activation-table"><thead><tr><th scope="col">Sequential 键</th><th scope="col">值（子模块）</th><th scope="col">类型</th><th scope="col">自定义模型属性</th><th scope="col">输入形状</th><th scope="col">输出形状</th><th scope="col">参数量</th></tr></thead><tbody id="sequential-module-rows"></tbody></table>
+        </div>
+        <div class="network-code-styles activation-result">
+          <div class="select-field"><label for="sequential-index">Sequential 索引访问</label><div class="select-wrap"><select id="sequential-index"></select></div></div>
+          <p class="formula" id="sequential-index-result" role="status"></p>
+        </div>
+      </section>
+
+      <section class="panel activation-result" aria-labelledby="sequential-keys-title">
+        <div class="panel-heading"><h3 id="sequential-keys-title">参数命名与状态字典</h3><a href="#network-parameters">查看当前模型参数</a></div>
+        <dl class="readouts" role="status">
+          <div><dt>Parameter 对象</dt><dd id="sequential-tensors"></dd></div>
+          <div><dt>Total params</dt><dd id="sequential-scalars"></dd></div>
+          <div><dt>Trainable params</dt><dd id="sequential-trainable"></dd></div>
+          <div><dt>Non-trainable params</dt><dd>0</dd></div>
+        </dl>
+        <p class="hint activation-result"><code>named_parameters()</code> 逐项产生 <code>(名称, Parameter)</code>。当前模型无持久化缓冲区，因此 <code>state_dict()</code> 的键与参数名称一致，值默认是脱离梯度跟踪的 Tensor。</p>
+        <div class="activation-table-wrap" tabindex="0" aria-label="自定义模型和 Sequential 的参数及状态字典键">
+          <table class="activation-table"><thead><tr><th scope="col">自定义模型的名称 / 键</th><th scope="col">Sequential 的名称 / 键</th><th scope="col">形状</th></tr></thead><tbody id="sequential-key-rows"></tbody></table>
+        </div>
+        <pre class="forward-code" tabindex="0" aria-label="查看当前模型参数名称与状态字典键"><code>print([name for name, _ in model.named_parameters()])
+print(list(model.state_dict()))</code></pre>
+      </section>
+
+      <div class="network-forward-grid activation-result">
+        <section class="panel" aria-labelledby="sequential-containers-title">
+          <div class="panel-heading"><h3 id="sequential-containers-title">容器如何影响注册</h3></div>
+          <div class="select-field"><label for="sequential-container">存放同一组子模块的方式</label><div class="select-wrap"><select id="sequential-container"><option value="list">普通 Python list</option><option value="modulelist">nn.ModuleList</option><option value="sequential">nn.Sequential</option></select></div></div>
+          <p class="hint">假设这些子模块只通过一个容器保存，父模型没有其他参数或缓冲区。</p>
+          <dl class="readouts activation-result" role="status">
+            <div><dt><code>parameters()</code> 张量数</dt><dd id="sequential-container-params"></dd></div>
+            <div><dt><code>state_dict()</code> 键数</dt><dd id="sequential-container-state"></dd></div>
+            <div><dt><code>model.to(device)</code></dt><dd id="sequential-container-device"></dd></div>
+          </dl>
+          <p class="hint" id="sequential-container-note"></p>
+          <pre class="forward-code" tabindex="0" aria-label="容器写法片段"><code id="sequential-container-code"></code></pre>
+        </section>
+        <section class="panel" aria-labelledby="sequential-topology-title">
+          <div class="panel-heading"><h3 id="sequential-topology-title">哪些结构适合 Sequential</h3></div>
+          <div class="select-field"><label for="sequential-topology">连接结构</label><div class="select-wrap"><select id="sequential-topology"><option value="chain">顺序结构</option><option value="branch">分支结构</option><option value="skip">跳跃连接</option><option value="loop">循环结构</option></select></div></div>
+          <pre class="formula sequential-topology activation-result" id="sequential-topology-graph" aria-hidden="true"></pre>
+          <p class="hint" id="sequential-topology-note" role="status"></p>
+        </section>
+      </div>
     </section>
 
     <section class="activation-section" id="network-parameters" aria-labelledby="network-parameters-title">

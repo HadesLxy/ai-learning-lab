@@ -2,7 +2,7 @@
   'use strict';
 
   const { activations, softmax, bindControls, shapeTuple, format, linearLayout } = Lab;
-  const { activationOptions: hiddenActivations, outputActivations, linearParameters, evaluate, registeredParameters, parameterCounts, pythonExample } = Lab.networkModel;
+  const { activationOptions: hiddenActivations, outputActivations, linearParameters, evaluate, moduleRegistration, registeredParameters, parameterCounts, pythonExample } = Lab.networkModel;
   const byId = (id) => document.getElementById(id);
   const write = (id, value) => { byId(id).textContent = value; };
   const formatPercent = (value) => `${value > 0 && value < 0.000001 ? value.toExponential(3).replace('-', '−') : format(value)}%`;
@@ -11,6 +11,7 @@
   const compareForm = byId('network-compare-controls');
   const valuesForm = byId('network-values-controls');
   const positionSelect = byId('network-position');
+  const buildMode = byId('network-build-mode');
   const activationStyle = byId('network-activation-style');
   const variableStyle = byId('network-variable-style');
   const moduleRows = byId('network-module-rows');
@@ -20,6 +21,9 @@
   const next = byId('network-next');
   const copyButton = byId('network-copy-code');
   const diagram = byId('network-diagram');
+  const loopSource = byId('network-loop-source');
+  const modelNames = { custom: 'CustomNetwork', modulelist: 'ListNetwork → ModuleList', sequential: 'nn.Sequential' };
+  const activationDefinition = () => buildMode.value === 'custom' ? activationStyle.value : 'module';
 
   const taskMethods = { binary: 'Sigmoid', multiclass: 'Softmax', regression: '线性输出' };
   const editedInputs = new Map();
@@ -246,6 +250,15 @@
     modelView = { shape, leading, steps, outputFanIn };
     selectedStep = 0;
     setPositions(shape);
+    Lab.containerLesson.update(steps, leading, (index) => {
+      if (buildMode.value !== 'sequential') {
+        buildMode.value = 'sequential';
+        syncParameters();
+        refreshExample();
+      }
+      showStep(index, true);
+      byId('network-step-panel').focus({ preventScroll: true });
+    });
     syncParameters();
     refreshExample();
     renderComparison();
@@ -253,7 +266,7 @@
   }
 
   function syncParameters() {
-    const registry = registeredParameters(modelView.steps, activationStyle.value);
+    const registry = registeredParameters(modelView.steps, activationDefinition(), buildMode.value);
     const counts = parameterCounts(registry);
     modelView.parameters = counts.total;
     write('network-parameter-count', counts.total);
@@ -272,7 +285,7 @@
     button.type = 'button';
     button.dataset.step = index;
     button.className = `button network-child network-child-${step.type}`;
-    name.textContent = `self.${step.name}`;
+    name.textContent = buildMode.value === 'custom' ? `self.${step.name}` : moduleRegistration(step, index, buildMode.value).access;
     caption.textContent = `${step.stage} · ${step.code.split('(')[0]}`;
     button.append(name, caption);
     button.addEventListener('click', () => showStep(index, true));
@@ -280,15 +293,18 @@
     return item;
   }
 
-  function renderCode({ prefix, body, suffix }) {
+  function renderCode({ prefix, body, suffix, buildMode }) {
     const lines = [...prefix, ...body.map((line) => `        ${line}`), ...suffix];
     const fragment = document.createDocumentFragment();
     lines.forEach((line, index) => {
       if (index > 0) fragment.append('\n');
       const step = index - prefix.length;
-      if (step >= 0 && step < body.length) {
+      const marker = buildMode === 'custom' && step >= 0 && step < body.length ? step
+        : buildMode === 'modulelist' && step === 1 ? 'loop'
+          : buildMode === 'sequential' && line === '        y = model(x)' ? 'call' : null;
+      if (marker !== null) {
         const highlight = document.createElement('span');
-        highlight.dataset.forwardStep = step;
+        highlight.dataset.forwardStep = marker;
         highlight.textContent = line;
         fragment.append(highlight);
       } else fragment.append(line);
@@ -300,13 +316,16 @@
   function refreshExample(revealCode = false) {
     const vectors = positions.map((position) => vectorFor(position).slice(0, modelView.shape.at(-1)));
     modelView.trace = evaluate(modelView.steps, vectors);
-    const example = pythonExample({ ...modelView, vectors, activationStyle: activationStyle.value, variableStyle: variableStyle.value });
-    modelView.forwardLines = example.body;
+    const example = pythonExample({ ...modelView, vectors, activationStyle: activationDefinition(), variableStyle: variableStyle.value, buildMode: buildMode.value });
+    modelView.forwardLines = example.forwardLines;
     modelView.asModule = example.asModule;
     modelView.source = renderCode(example);
     moduleRows.replaceChildren(...modelView.steps.map((step) => moduleRow(step, modelView.leading, example.asModule)));
     moduleChildren.replaceChildren(...modelView.steps.flatMap((step, index) => example.asModule(step) ? [moduleChild(step, index)] : []));
-    write('network-registration-note', activationStyle.value === 'module'
+    activationStyle.disabled = variableStyle.disabled = buildMode.value !== 'custom';
+    loopSource.hidden = buildMode.value !== 'sequential';
+    write('network-tree-model', modelNames[buildMode.value]);
+    write('network-registration-note', activationDefinition() === 'module'
       ? '父模型和各子模块都继承 nn.Module。点击子模块可查看对应的前向步骤。'
       : 'Linear 注册为子模块，激活在 forward() 中调用函数。函数式 PReLU 的斜率仍注册为模型参数。');
     write('network-copy-status', '');
@@ -344,28 +363,33 @@
     selectedStep = index;
     const { steps, leading, parameters, trace, asModule, forwardLines } = modelView;
     const step = steps[index];
-    const isLinear = step.type === 'linear';
-    const component = asModule(step) ? step.code : step.activation.fn;
+    const sequential = buildMode.value === 'sequential';
+    const returning = index === steps.length;
+    const stepCount = steps.length + Number(sequential);
+    const outputShape = shapeTuple([...leading, step?.output ?? steps.at(-1).output]);
+    const isLinear = step?.type === 'linear';
+    const component = returning ? '返回最终输出' : `${step.stage} · ${asModule(step) ? step.code : step.activation.fn}`;
     previous.disabled = index === 0;
-    next.disabled = index === steps.length - 1;
-    write('network-step-position', `第 ${index + 1} 步 / 共 ${steps.length} 步`);
-    write('network-step-component', `${step.stage} · ${component}`);
-    write('network-step-line', forwardLines[index]);
-    write('network-step-input', shapeTuple([...leading, step.input]));
-    write('network-step-output', shapeTuple([...leading, step.output]));
-    write('network-step-weight', isLinear ? shapeTuple([step.output, step.input]) : step.parameters ? shapeTuple([step.parameters]) : '无');
+    next.disabled = index === stepCount - 1;
+    write('network-step-position', `第 ${index + 1} 步 / 共 ${stepCount} 步`);
+    write('network-step-component', component);
+    write('network-step-line', returning ? 'return input' : forwardLines[index]);
+    write('network-step-input', returning ? outputShape : shapeTuple([...leading, step.input]));
+    write('network-step-output', outputShape);
+    write('network-step-weight', isLinear ? shapeTuple([step.output, step.input]) : step?.parameters ? shapeTuple([step.parameters]) : '无');
     write('network-step-bias', isLinear ? shapeTuple([step.output]) : '无');
-    write('network-step-parameters', step.parameters);
+    write('network-step-parameters', step?.parameters ?? 0);
     write('network-step-total', parameters);
-    write('network-step-math', isLinear
+    write('network-step-math', returning ? '循环结束，将最后一个子模块的输出直接返回，数值和形状均保持原样。' : isLinear
       ? `Y = XWᵀ + b。每个特征向量使用同一组参数，最后一维映射为 ${step.output} 个特征。参数为 ${step.output} × ${step.input} + ${step.output} = ${step.parameters}。`
       : step.activation === outputActivations.softmax
         ? `沿最后一维（dim=${leading.length}）对每个向量单独归一化，形状保持 ${shapeTuple([...leading, step.output])}。`
         : `Y = f(X)。${step.activation.label} 逐元素计算，形状保持 ${shapeTuple([...leading, step.output])}。${step.parameters ? '所有特征共用一个可学习斜率。' : ''}`);
-    renderStepValues(step, trace[index]);
+    const finalOutput = trace.at(-1).output;
+    renderStepValues(step, returning ? { input: finalOutput, output: finalOutput } : trace[index]);
 
-    write('network-diagram-current', `当前步骤 ${index + 1} · ${step.stage} · ${step.code}`);
-    diagram.setAttribute('aria-label', `全连接网络。${diagramLayers.map(({ title, width }) => `${title} ${width} 个节点`).join('，')}。当前步骤：${step.stage} ${step.code}。`);
+    write('network-diagram-current', `当前步骤 ${index + 1} · ${component}`);
+    diagram.setAttribute('aria-label', `全连接网络。${diagramLayers.map(({ title, width }) => `${title} ${width} 个节点`).join('，')}。当前步骤 ${component}。`);
     drawNetwork();
     for (const [item, row] of [...moduleRows.children].entries()) {
       row.classList.toggle('is-selected', item === index);
@@ -373,8 +397,16 @@
       else row.removeAttribute('aria-current');
     }
     for (const button of moduleChildren.querySelectorAll('button')) button.setAttribute('aria-pressed', String(Number(button.dataset.step) === index));
+    Lab.containerLesson.highlight(sequential ? index : -1);
+    byId('network-loop-iterate').classList.toggle('is-running', sequential && !returning);
+    loopSource.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    if (sequential) {
+      byId(returning ? 'network-loop-return' : 'network-loop-call').setAttribute('aria-current', 'step');
+      write('network-loop-module', returning ? '已遍历所有已注册的子模块。' : `本次迭代取出 self._modules["${index}"]（${step.code}）。`);
+    }
     codeView.querySelector('[aria-current]')?.removeAttribute('aria-current');
-    const line = codeView.querySelector(`[data-forward-step="${index}"]`);
+    const marker = sequential ? 'call' : buildMode.value === 'modulelist' ? 'loop' : index;
+    const line = codeView.querySelector(`[data-forward-step="${marker}"]`);
     line.setAttribute('aria-current', 'step');
     if (revealCode) {
       const frame = codeView.parentElement;
@@ -523,15 +555,26 @@
   copyButton.addEventListener('click', copyCode);
   byId('network-preset-softmax').addEventListener('click', () => applyCoursePreset('softmax'));
   byId('network-preset-sigmoid').addEventListener('click', () => applyCoursePreset('sigmoid'));
+  byId('sequential-start').addEventListener('click', () => {
+    buildMode.value = 'sequential';
+    editedInputs.clear();
+    structureForm.elements.rank.value = '2';
+    structureForm.elements.batch.value = structureForm.elements.batch.defaultValue;
+    positionSelect.value = '0';
+    applyCoursePreset('softmax');
+    byId('network-step-panel').focus();
+  });
   structureForm.addEventListener('reset', () => {
     editedInputs.clear();
     positionSelect.value = '0';
     activationStyle.value = 'module';
     variableStyle.value = 'reuse';
+    buildMode.value = 'custom';
+    Lab.containerLesson.reset();
   });
   positionSelect.addEventListener('input', () => {
     syncInputFields();
-    renderStepValues(modelView.steps[selectedStep], modelView.trace[selectedStep]);
+    showStep(selectedStep);
   });
   valuesForm.addEventListener('submit', (event) => event.preventDefault());
   valuesForm.querySelector('[data-reset]').addEventListener('click', () => {
@@ -543,6 +586,12 @@
   activationStyle.addEventListener('input', () => {
     syncParameters();
     refreshExample(true);
+  });
+  buildMode.addEventListener('change', () => {
+    selectedStep = Math.min(selectedStep, modelView.steps.length - 1);
+    syncParameters();
+    refreshExample();
+    codeView.parentElement.scrollTop = 0;
   });
   variableStyle.addEventListener('input', () => refreshExample(true));
   bindControls(structureForm, renderStructure);

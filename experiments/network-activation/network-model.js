@@ -45,20 +45,27 @@
     });
   }
 
-  function registeredParameters(steps, activationStyle) {
+  function moduleRegistration(step, index, buildMode) {
+    if (buildMode === 'sequential') return { key: String(index), access: `model[${index}]` };
+    if (buildMode === 'modulelist') return { key: `layers.${index}`, access: `model.layers[${index}]` };
+    return { key: step.name, access: `model.${step.name}` };
+  }
+
+  function registeredParameters(steps, activationStyle, buildMode = 'custom') {
     const direct = [];
     const nested = [];
-    for (const step of steps) {
+    for (const [index, step] of steps.entries()) {
+      const { key: owner, access } = moduleRegistration(step, index, buildMode);
       if (step.type === 'linear') {
         nested.push(
-          { key: `${step.name}.weight`, owner: step.name, member: 'weight', kind: 'weight', shape: [step.output, step.input], values: step.weight },
-          { key: `${step.name}.bias`, owner: step.name, member: 'bias', kind: 'bias', shape: [step.output], values: step.bias },
+          { key: `${owner}.weight`, owner, access: `${access}.weight`, member: 'weight', kind: 'weight', shape: [step.output, step.input], values: step.weight },
+          { key: `${owner}.bias`, owner, access: `${access}.bias`, member: 'bias', kind: 'bias', shape: [step.output], values: step.bias },
         );
       } else if (step.parameters) {
-        const childModule = activationStyle === 'module';
-        const key = childModule ? `${step.name}.weight` : `${step.name}_weight`;
+        const childModule = activationStyle === 'module' || buildMode !== 'custom';
+        const key = childModule ? `${owner}.weight` : `${step.name}_weight`;
         const collection = childModule ? nested : direct;
-        collection.push({ key, owner: childModule ? step.name : '', member: childModule ? 'weight' : key, kind: 'weight', shape: [1], values: [preluInitial] });
+        collection.push({ key, owner: childModule ? owner : '', access: childModule ? `${access}.weight` : `model.${key}`, member: childModule ? 'weight' : key, kind: 'weight', shape: [1], values: [preluInitial] });
       }
     }
     // PyTorch 先枚举模型自身注册的参数，再按注册顺序访问各子模块。
@@ -77,7 +84,7 @@
 
   const pythonList = (values) => JSON.stringify(values).replaceAll(',', ', ');
 
-  function pythonExample({ steps, shape, vectors, parameters, activationStyle, variableStyle }) {
+  function customClass(steps, activationStyle, variableStyle) {
     const asModule = (step) => step.type === 'linear' || activationStyle === 'module';
     const declarations = [];
     const imports = ['import torch', 'from torch import nn'];
@@ -105,24 +112,57 @@
       '        super().__init__()', '        # 定义并注册模型组件', ...declarations, '',
       '    def forward(self, x):', '        # 按顺序执行变换',
     ];
-    const weights = steps.filter((step) => step.type === 'linear').flatMap((step) => [
-      `        model.${step.name}.weight.copy_(torch.tensor(`,
-      `            ${pythonList(step.weight)}, dtype=torch.float64))`,
-      `        model.${step.name}.bias.copy_(torch.tensor(${pythonList(step.bias)}, dtype=torch.float64))`,
-    ]);
+    return { prefix, body, closing: [`        return ${input}`], build: 'CustomNetwork()', asModule, forwardLines: body };
+  }
+
+  function containerClass(steps, buildMode) {
+    const imports = ['import torch', 'from torch import nn', '', ''];
+    const asModule = () => true;
+    if (buildMode === 'sequential') {
+      const prefix = [...imports, 'def build_model():', '    return nn.Sequential(',
+        ...steps.map((step) => `        ${step.code},`), '    )'];
+      return { prefix, body: [], closing: [], build: 'build_model()', asModule, forwardLines: steps.map(() => 'input = module(input)') };
+    }
+
+    const prefix = [...imports, 'class ListNetwork(nn.Module):', '    def __init__(self):',
+      '        super().__init__()', '        # 注册子模块，前向顺序由下方的循环定义',
+      '        self.layers = nn.ModuleList([', ...steps.map((step) => `            ${step.code},`),
+      '        ])', '', '    def forward(self, x):'];
+    return {
+      prefix, body: ['for module in self.layers:', '    x = module(x)'], closing: ['        return x'],
+      build: 'ListNetwork()', asModule, forwardLines: steps.map(() => 'x = module(x)'),
+    };
+  }
+
+  function pythonExample({ steps, shape, vectors, parameters, activationStyle, variableStyle, buildMode }) {
+    const definition = buildMode === 'custom'
+      ? customClass(steps, activationStyle, variableStyle)
+      : containerClass(steps, buildMode);
+    const weights = steps.flatMap((step, index) => {
+      if (step.type !== 'linear') return [];
+      const { access } = moduleRegistration(step, index, buildMode);
+      return [
+        `        ${access}.weight.copy_(torch.tensor(`,
+        `            ${pythonList(step.weight)}, dtype=torch.float64, device=device))`,
+        `        ${access}.bias.copy_(torch.tensor(`,
+        `            ${pythonList(step.bias)}, dtype=torch.float64, device=device))`,
+      ];
+    });
     const shapeOut = [...shape.slice(0, -1), steps.at(-1).output];
     const suffix = [
-      `        return ${input}`, '', '', 'if __name__ == "__main__":',
-      '    model = CustomNetwork().double().eval()', '    # 写入与网页一致的固定示例权重和偏置',
+      ...definition.closing, '', '', 'if __name__ == "__main__":',
+      '    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")',
+      `    model = ${definition.build}.to(device=device, dtype=torch.float64).eval()`,
+      '    # 写入与网页一致的固定示例权重和偏置',
       '    with torch.no_grad():', ...weights, '', '    # 按当前设置恢复张量的各个维度',
       '    x = torch.tensor([', ...vectors.map((vector) => `        ${pythonList(vector)},`),
-      `    ], dtype=torch.float64).reshape(${shapeTuple(shape)})`, '    with torch.no_grad():',
+      `    ], dtype=torch.float64, device=device).reshape(${shapeTuple(shape)})`, '    with torch.no_grad():',
       '        y = model(x)', '', `    assert y.shape == ${shapeTuple(shapeOut)}`,
       `    assert sum(p.numel() for p in model.parameters()) == ${parameters}`,
       '    print("输出形状：", y.shape)', '    print("示例前向输出：", y)', '',
     ];
-    return { prefix, body, suffix, asModule };
+    return { ...definition, suffix, buildMode };
   }
 
-  Lab.networkModel = { activationOptions, outputActivations, linearParameters, evaluate, registeredParameters, parameterCounts, pythonExample };
+  Lab.networkModel = { activationOptions, outputActivations, linearParameters, evaluate, moduleRegistration, registeredParameters, parameterCounts, pythonExample };
 })();
