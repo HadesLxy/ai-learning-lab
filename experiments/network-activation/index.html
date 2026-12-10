@@ -8,6 +8,7 @@
   <script src="../../assets/js/lab.js"></script>
   <link rel="stylesheet" href="../../assets/css/styles.css">
   <script src="../../assets/js/activations.js" defer></script>
+  <script src="./network-model.js" defer></script>
   <script src="./network-lab.js" defer></script>
 </head>
 <body>
@@ -31,11 +32,12 @@
     <div class="lab-intro">
       <h1>神经网络结构与激活函数选择</h1>
       <p class="takeaway"><strong>隐藏层可以用激活函数表达非线性，输出端按任务把原始结果转成可读的预测。</strong></p>
-      <p class="definition">深度学习笔记第 3.28～3.31 节和第 4.1～4.7 节。配置全连接网络，构建自定义模型，逐步查看前向传播，再为不同任务解释输出。</p>
+      <p class="definition">深度学习笔记第 3.28～3.31 节与第 4.1～4.14 节。配置全连接网络，核对不同维度的数值前向，再比较二分类输出方式。</p>
     </div>
     <nav class="activation-index network-index" id="network-index" aria-label="综合实验索引">
       <a href="#network-structure">神经网络结构</a>
       <a href="#network-forward">自定义模型与前向传播</a>
+      <a href="#network-classifier">二分类输出对比</a>
       <a href="#network-output">输出层激活选择</a>
       <a href="#activation-roadmap">激活函数设计思路</a>
     </nav>
@@ -48,11 +50,15 @@
         <form class="panel" id="network-structure-controls">
           <div class="panel-heading"><h3>配置网络</h3><button class="button" type="button" data-reset>恢复结构默认值</button></div>
           <div class="controls">
-            <div class="range-field"><label for="network-features">输入特征数</label><output data-value-for="features" for="network-features">4</output><input type="range" id="network-features" name="features" min="1" max="8" value="4"></div>
-            <div class="range-field"><label for="network-batch">批量大小 B</label><output data-value-for="batch" for="network-batch">2</output><input type="range" id="network-batch" name="batch" min="1" max="8" value="2"></div>
+            <fieldset><legend>课程结构预设</legend><div class="activation-presets"><button class="button" id="network-preset-softmax" type="button">双输出 Softmax</button><button class="button" id="network-preset-sigmoid" type="button">单输出 Sigmoid</button></div></fieldset>
+            <div class="range-field"><label for="network-features">输入特征数</label><output data-value-for="features" for="network-features">3</output><input type="range" id="network-features" name="features" min="1" max="8" value="3"></div>
+            <div class="select-field"><label for="network-rank">输入张量维数</label><div class="select-wrap"><select id="network-rank" name="rank"><option value="1">一维 · 特征</option><option value="2" selected>二维 · 批量 × 特征</option><option value="3">三维 · 批量 × 位置 × 特征</option></select></div></div>
+            <div class="range-field" id="network-batch-field"><label for="network-batch">批量大小 B</label><output data-value-for="batch" for="network-batch">10</output><input type="range" id="network-batch" name="batch" min="1" max="12" value="10"></div>
+            <div class="range-field" id="network-length-field" hidden><label for="network-length">每个样本的位置数</label><output data-value-for="positions" for="network-length">5</output><input type="range" id="network-length" name="positions" min="1" max="8" value="5"></div>
             <div class="range-field"><label for="network-depth">隐藏层数量</label><output data-value-for="depth" for="network-depth">2</output><input type="range" id="network-depth" name="depth" min="0" max="4" value="2"></div>
             <div class="controls" id="network-hidden-controls"></div>
-            <div class="range-field"><label for="network-features-out">输出特征数</label><output data-value-for="featuresOut" for="network-features-out">3</output><input type="range" id="network-features-out" name="featuresOut" min="1" max="8" value="3"></div>
+            <div class="range-field"><label for="network-features-out">输出特征数</label><output data-value-for="featuresOut" for="network-features-out">2</output><input type="range" id="network-features-out" name="featuresOut" min="1" max="8" value="2"></div>
+            <div class="select-field"><label for="network-output-activation">输出激活</label><div class="select-wrap"><select id="network-output-activation" name="outputActivation"><option value="none">无激活</option><option value="sigmoid">Sigmoid</option><option value="softmax" selected>Softmax(dim=-1)</option></select></div></div>
             <p class="hint" id="network-output-config"></p>
             <a class="button" href="#network-forward">查看分步前向传播</a>
           </div>
@@ -71,8 +77,11 @@
             <div class="panel-heading"><h3 id="network-modules-title">计算模块与张量形状</h3></div>
             <dl class="readouts network-readouts" role="status">
               <div><dt>图中的隐藏层</dt><dd id="network-hidden-count"></dd></div>
-              <div><dt>模型内的子模块</dt><dd id="network-module-count"></dd></div>
+              <div><dt>前向组件数</dt><dd id="network-module-count"></dd></div>
               <div><dt>可学习参数总量</dt><dd id="network-parameter-count"></dd></div>
+              <div><dt>权重参数</dt><dd id="network-weight-count"></dd></div>
+              <div><dt>偏置参数</dt><dd id="network-bias-count"></dd></div>
+              <div><dt><code>dim=-1</code> 的实际轴</dt><dd id="network-last-axis"></dd></div>
             </dl>
             <div class="activation-table-wrap" tabindex="0" aria-label="逐模块的输入、输出形状和参数量">
               <table class="activation-table network-module-table">
@@ -83,6 +92,11 @@
             <p class="hint activation-result" id="network-parameter-formula">Linear 参数量 = 输入特征数 × 输出特征数 + 输出特征数。</p>
             <p class="hint activation-result">Linear 转换最后一维。隐藏激活保持形状，所选 PReLU 每层增加一个共享参数。</p>
           </section>
+          <section class="panel" aria-labelledby="network-rank-title">
+            <div class="panel-heading"><h3 id="network-rank-title">同一模型的三种形状</h3></div>
+            <p class="hint">下面固定用 10 个样本和 5 个位置对照形状。上方维数选择会切换到真实数值计算。</p>
+            <ul class="network-shape-examples activation-result" id="network-shape-examples"></ul>
+          </section>
         </div>
       </div>
     </section>
@@ -90,7 +104,13 @@
     <section class="activation-section" id="network-forward" aria-labelledby="network-forward-title">
       <div class="activation-heading"><h2 id="network-forward-title">自定义模型与分步前向传播</h2><a href="#network-index">返回实验索引</a></div>
       <p class="takeaway"><strong><code>__init__()</code> 定义并注册组件，<code>forward()</code> 决定输入依次经过哪些组件。</strong></p>
-      <p class="definition">网页按组件追踪张量形状。生成的 PyTorch 示例用全零输入和初始化的权重执行一次评估模式的前向传播。真实训练还会根据目标更新模型参数，属于后续内容。</p>
+      <p class="definition">网页对整批输入执行数值前向，并展示选中位置的中间结果。权重和偏置是固定教学示例，生成的 PyTorch 使用相同数据。训练时会根据目标更新参数，属于后续内容。</p>
+      <form class="panel activation-layout" id="network-values-controls">
+        <div class="panel-heading"><h3>输入特征</h3><button class="button" type="button" data-reset>恢复示例输入</button></div>
+        <div class="select-field" id="network-position-field"><label for="network-position">查看并编辑哪个位置</label><div class="select-wrap"><select id="network-position" name="position"><option value="0">第 1 个样本</option></select></div></div>
+        <div class="score-fields network-feature-fields activation-result" id="network-input-values"></div>
+        <p class="hint activation-result" id="network-values-note"></p>
+      </form>
       <div class="network-forward-grid activation-layout">
         <section class="panel" aria-labelledby="network-walkthrough-title">
           <div class="panel-heading"><h3 id="network-walkthrough-title">前向步骤</h3><span class="hint" id="network-step-position" role="status"></span></div>
@@ -110,21 +130,51 @@
             <div><dt>模型参数总量</dt><dd id="network-step-total"></dd></div>
           </dl>
           <p class="hint activation-result" id="network-step-math"></p>
+          <h4 class="activation-result">数值过程 · <span id="network-step-vector-label"></span></h4>
+          <div id="network-step-numbers" class="network-step-numbers activation-result" aria-label="当前组件的逐步数值"></div>
         </section>
         <section class="panel" aria-labelledby="network-code-title">
           <div class="panel-heading"><h3 id="network-code-title">PyTorch 自定义模型代码</h3><button class="button" type="button" id="network-copy-code">复制代码</button></div>
+          <div class="network-code-styles">
+            <div class="select-field"><label for="network-activation-style">激活定义</label><div class="select-wrap"><select id="network-activation-style"><option value="module">在 __init__() 声明模块</option><option value="function">在 forward() 调用函数</option></select></div></div>
+            <div class="select-field"><label for="network-variable-style">前向变量</label><div class="select-wrap"><select id="network-variable-style"><option value="reuse">复用 x</option><option value="named">使用独立中间变量</option></select></div></div>
+          </div>
           <p class="hint" id="network-copy-status" role="status"></p>
           <pre class="forward-code network-code-scroll" tabindex="0" aria-labelledby="network-code-title"><code id="network-code"></code></pre>
         </section>
       </div>
       <figure class="panel activation-result" aria-labelledby="network-module-tree-title">
         <figcaption class="panel-heading"><h3 id="network-module-tree-title">模型与子模块的嵌套关系</h3></figcaption>
-        <p class="hint">父模型和各个子模块都继承 <code>nn.Module</code>。子模块通过 <code>self</code> 属性注册，点击它们可以查看对应的前向步骤。</p>
+        <p class="hint" id="network-registration-note">父模型和各个子模块都继承 <code>nn.Module</code>。点击子模块可查看对应的前向步骤。</p>
         <div class="network-module-tree activation-result">
           <div class="network-tree-root"><code>CustomNetwork</code><span class="hint">父 Module</span></div>
           <ol class="network-children" id="network-module-children" aria-label="注册的子模块"></ol>
         </div>
       </figure>
+    </section>
+
+    <section class="activation-section" id="network-classifier" aria-labelledby="network-classifier-title">
+      <div class="activation-heading"><h2 id="network-classifier-title">二分类输出层对比</h2><a href="#network-index">返回实验索引</a></div>
+      <p class="takeaway"><strong>双输出 Softmax 的正类概率等于对两个得分的差使用 Sigmoid。分别对两个得分使用 Sigmoid，则各算各的。</strong></p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="network-compare-controls">
+          <div class="panel-heading"><h3>设置原始得分</h3><button class="button" type="button" data-reset>恢复对比默认值</button></div>
+          <div class="controls">
+            <div class="range-field"><label for="network-z0">类别 0 得分 z₀</label><output data-value-for="z0" for="network-z0">0.8</output><input type="range" id="network-z0" name="z0" min="-12" max="12" step="0.1" value="0.8"></div>
+            <div class="range-field"><label for="network-z1">类别 1 得分 z₁</label><output data-value-for="z1" for="network-z1">1.6</output><input type="range" id="network-z1" name="z1" min="-12" max="12" step="0.1" value="1.6"></div>
+            <p class="hint">为直接核对等价关系，单输出方案使用得分差 <code>z = z₁ − z₀</code>，负类概率为 <code>1 − σ(z)</code>。</p>
+          </div>
+        </form>
+        <section class="panel" aria-labelledby="network-compare-title">
+          <div class="panel-heading"><h3 id="network-compare-title">概率与输出层参数</h3></div>
+          <p class="formula" id="network-compare-equivalence"></p>
+          <div class="activation-table-wrap" tabindex="0" aria-label="三种二分类输出方式的计算结果">
+            <table class="activation-table"><thead><tr><th scope="col">方式</th><th scope="col">类别 0</th><th scope="col">类别 1</th><th scope="col">概率和</th><th scope="col">判定</th><th scope="col">输出层参数</th></tr></thead><tbody id="network-compare-rows"></tbody></table>
+          </div>
+          <p class="hint activation-result" id="network-compare-note"></p>
+          <p class="hint activation-result">两个独立 Sigmoid 分别以 0.5 判断，可同时选中两个类别，也可都不选中。互斥方案比较两类概率，分数相同时显示并列。</p>
+        </section>
+      </div>
     </section>
 
     <section class="activation-section" id="network-output" aria-labelledby="network-output-title">

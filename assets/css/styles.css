@@ -329,7 +329,7 @@ button.network-node:hover { border-color: var(--violet); }
 /* 综合实验中，结构节点与计算步骤使用各自的标记。 */
 .network-stage-controls { padding: .65rem .75rem .75rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--canvas); }
 .network-stage-controls legend { padding-inline: .25rem; }
-.network-index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.network-index { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
 .topology-scroller { overflow-x: auto; border: 1px solid var(--border); border-radius: .65rem; background-color: var(--canvas); }
 .topology-canvas { display: block; width: 100%; min-width: var(--topology-width, 288px); height: 15.5rem; }
 .network-readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -339,6 +339,13 @@ button.network-node:hover { border-color: var(--violet); }
 .network-forward-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 1rem; align-items: start; }
 .network-code-scroll { max-height: 30rem; }
 .network-code-scroll [aria-current="step"] { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 .15rem var(--accent-soft); }
+.network-code-styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+.network-feature-fields { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
+.network-shape-examples { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin-bottom: 0; list-style: none; }
+.network-shape-examples li { padding: .3rem .55rem; border: 1px solid var(--border); border-radius: .35rem; background: var(--canvas); font: .875rem var(--mono); }
+.network-step-numbers { display: grid; gap: .55rem; }
+.network-step-numbers > div { min-width: 0; }
+.network-vector { max-width: 100%; margin: .2rem 0 0; padding: .45rem .55rem; overflow: auto; border-radius: .35rem; background: var(--canvas); font-size: .875rem; }
 .network-module-tree { padding: .85rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--canvas); }
 .network-tree-root { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .network-tree-root code { color: var(--accent); font-weight: 700; }

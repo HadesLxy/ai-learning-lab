@@ -2,11 +2,17 @@
   'use strict';
 
   const { activations, softmax, bindControls, shapeTuple, format } = Lab;
+  const { activationOptions: hiddenActivations, outputActivations, linearParameters, evaluate, pythonExample } = Lab.networkModel;
   const byId = (id) => document.getElementById(id);
   const write = (id, value) => { byId(id).textContent = value; };
   const formatPercent = (value) => `${value > 0 && value < 0.000001 ? value.toExponential(3).replace('-', '−') : format(value)}%`;
   const structureForm = byId('network-structure-controls');
   const outputForm = byId('network-output-controls');
+  const compareForm = byId('network-compare-controls');
+  const valuesForm = byId('network-values-controls');
+  const positionSelect = byId('network-position');
+  const activationStyle = byId('network-activation-style');
+  const variableStyle = byId('network-variable-style');
   const moduleRows = byId('network-module-rows');
   const moduleChildren = byId('network-module-children');
   const codeView = byId('network-code');
@@ -16,20 +22,10 @@
   const diagram = byId('network-diagram');
   const context = diagram.getContext('2d');
 
-  const hiddenActivations = [
-    { label: '无激活' },
-    { label: 'ReLU', code: 'nn.ReLU()' },
-    { label: 'Sigmoid', code: 'nn.Sigmoid()' },
-    { label: 'Tanh', code: 'nn.Tanh()' },
-    { label: 'Leaky ReLU', code: 'nn.LeakyReLU(negative_slope=0.01)' },
-    { label: 'PReLU', code: 'nn.PReLU(num_parameters=1, init=0.25)', parameters: 1 },
-    { label: 'RReLU', code: 'nn.RReLU(lower=1/8, upper=1/3)' },
-    { label: 'ELU', code: 'nn.ELU(alpha=1.0)' },
-    { label: 'SiLU', code: 'nn.SiLU()' },
-    { label: 'GELU', code: 'nn.GELU(approximate="none")' },
-    { label: 'Softplus', code: 'nn.Softplus(beta=1.0)' },
-  ];
   const taskMethods = { binary: 'Sigmoid', multiclass: 'Softmax', regression: '线性输出' };
+  const editedInputs = new Map();
+  const baseFeatures = [1, -0.5, 0.25, 1.5, -1, 0.75, 0, -0.25];
+  let positions = [];
   let diagramLayers = [];
   let modelView;
   let selectedStep = 0;
@@ -55,8 +51,8 @@
     return { field, input };
   }
 
-  const defaultWidths = [5, 3, 4, 3];
-  const defaultActivations = ['ReLU', 'Tanh', 'ReLU', 'GELU'];
+  const defaultWidths = [4, 4, 4, 3];
+  const defaultActivations = ['Tanh', 'ReLU', 'ReLU', 'GELU'];
   const hiddenControls = byId('network-hidden-controls');
   const stages = defaultWidths.map((size, index) => {
     const group = document.createElement('fieldset');
@@ -84,6 +80,66 @@
     hiddenControls.append(group);
     return { group, name: stageName, input: width.input, select };
   });
+
+  const featureFields = baseFeatures.map((_, index) => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    label.textContent = `特征 ${index + 1}`;
+    input.type = 'number';
+    input.className = 'matrix-cell';
+    input.min = '-10';
+    input.max = '10';
+    input.step = 'any';
+    input.inputMode = 'decimal';
+    input.required = true;
+    input.addEventListener('input', () => {
+      input.setAttribute('aria-invalid', String(!input.validity.valid));
+      if (!input.validity.valid) return;
+      const position = positions[Number(positionSelect.value)];
+      const vector = vectorFor(position);
+      vector[index] = input.valueAsNumber;
+      editedInputs.set(position.key, vector);
+      refreshExample();
+    });
+    input.addEventListener('blur', () => {
+      if (!input.validity.valid) input.value = vectorFor(positions[Number(positionSelect.value)])[index];
+      input.removeAttribute('aria-invalid');
+    });
+    label.append(input);
+    byId('network-input-values').append(label);
+    return { input, label };
+  });
+
+  function vectorFor({ key, sample, location }) {
+    const edited = editedInputs.get(key);
+    return edited ? [...edited] : baseFeatures.map((value) => Math.round((value + (sample % 5) * 0.1 + (location % 4) * 0.05) * 100) / 100);
+  }
+
+  function setPositions(shape) {
+    const current = positions[Number(positionSelect.value)]?.key;
+    const sampleCount = shape.length === 1 ? 1 : shape[0];
+    const locationCount = shape.length === 3 ? shape[1] : 1;
+    positions = Array.from({ length: sampleCount * locationCount }, (_, index) => {
+      const sample = Math.floor(index / locationCount);
+      const location = index % locationCount;
+      const label = shape.length === 1 ? '唯一输入向量' : shape.length === 2 ? `样本 ${sample + 1}` : `样本 ${sample + 1} · 位置 ${location + 1}`;
+      return { key: `${sample},${location}`, sample, location, label };
+    });
+    positionSelect.replaceChildren(...positions.map((position, index) => new Option(position.label, String(index))));
+    positionSelect.value = String(Math.max(0, positions.findIndex((position) => position.key === current)));
+    byId('network-position-field').hidden = shape.length === 1;
+    syncInputFields();
+  }
+
+  function syncInputFields() {
+    const vector = vectorFor(positions[Number(positionSelect.value)]);
+    featureFields.forEach(({ input, label }, index) => {
+      label.hidden = index >= structureForm.elements.features.valueAsNumber;
+      input.value = vector[index];
+      input.removeAttribute('aria-invalid');
+    });
+    write('network-values-note', `每项可输入 −10 到 10。整张张量共 ${positions.length} 个特征向量，可逐个选择查看。`);
+  }
 
   const scoreControls = byId('network-class-scores');
   const scores = [2, 1, 0, -1, -2, -3].map((value, index) => {
@@ -183,7 +239,7 @@
     }
   }
 
-  function moduleRow(step, batch) {
+  function moduleRow(step, leading, asModule) {
     const row = document.createElement('tr');
     const header = document.createElement('th');
     const module = document.createElement('code');
@@ -191,9 +247,9 @@
     header.textContent = step.stage;
     row.append(header);
     module.className = `network-module network-module-${step.type}`;
-    module.textContent = step.code;
+    module.textContent = asModule(step) ? step.code : step.activation.fn;
     row.insertCell().append(module);
-    for (const value of [shapeTuple([batch, step.input]), shapeTuple([batch, step.output]), step.parameters]) {
+    for (const value of [shapeTuple([...leading, step.input]), shapeTuple([...leading, step.output]), step.parameters]) {
       row.insertCell().textContent = value;
     }
     return row;
@@ -202,16 +258,32 @@
   function renderStructure() {
     const fields = structureForm.elements;
     const batch = fields.batch.valueAsNumber;
+    const rank = Number(fields.rank.value);
     const features = fields.features.valueAsNumber;
     const depth = fields.depth.valueAsNumber;
     const featuresOut = fields.featuresOut.valueAsNumber;
+    const leading = rank === 1 ? [] : rank === 2 ? [batch] : [batch, fields.positions.valueAsNumber];
+    const shape = [...leading, features];
+    byId('network-batch-field').hidden = rank === 1;
+    byId('network-length-field').hidden = rank !== 3;
     const steps = [];
     let width = features;
     diagramLayers = [{ title: '输入', width: features, ink: 'blue' }];
 
     function addLinear(stage, layer, name, output) {
-      steps.push({ stage, layer, name, type: 'linear', code: `nn.Linear(${width}, ${output})`, input: width, output, parameters: (width + 1) * output });
+      steps.push({
+        stage, layer, name, type: 'linear', code: `nn.Linear(${width}, ${output})`, input: width,
+        output, parameters: (width + 1) * output, ...linearParameters(layer, width, output),
+      });
       width = output;
+    }
+
+    function addActivation(stage, layer, name, activation) {
+      if (!activation.code) return;
+      steps.push({
+        stage, layer, name, type: 'activation', code: activation.code, activation,
+        input: width, output: width, parameters: activation.parameters ?? 0,
+      });
     }
 
     stages.forEach(({ group, name, input, select }, index) => {
@@ -220,29 +292,37 @@
       const activation = hiddenActivations[Number(select.value)];
       const layer = index + 1;
       addLinear(name, layer, `linear${layer}`, input.valueAsNumber);
-      if (activation.code) {
-        steps.push({
-          stage: name, layer, name: `activation${layer}`, type: 'activation', code: activation.code,
-          input: width, output: width, parameters: activation.parameters ?? 0,
-        });
-      }
+      addActivation(name, layer, `activation${layer}`, activation);
       diagramLayers.push({ title: name, width, ink: 'accent' });
     });
+    const outputFanIn = width;
     addLinear('输出层', depth + 1, 'output', featuresOut);
+    addActivation('输出层', depth + 1, 'output_activation', outputActivations[fields.outputActivation.value]);
     diagramLayers.push({ title: '输出', width: featuresOut, ink: 'violet' });
     diagram.style.setProperty('--topology-width', `${Math.max(288, diagramLayers.length * 80)}px`);
 
     const parameters = steps.reduce((sum, step) => sum + step.parameters, 0);
+    const biases = steps.reduce((sum, step) => sum + (step.bias?.length ?? 0), 0);
     write('network-hidden-count', depth);
     write('network-module-count', steps.length);
     write('network-parameter-count', parameters);
+    write('network-weight-count', parameters - biases);
+    write('network-bias-count', biases);
+    write('network-last-axis', rank - 1);
     write('network-parameter-formula', `Linear 参数量 = (输入特征数 + 1) × 输出特征数。当前总量 = ${steps.filter((step) => step.parameters > 0).map((step) => step.parameters).join(' + ')} = ${parameters}。`);
-    write('network-output-config', `模型输出形状 ${shapeTuple([batch, featuresOut])}`);
-    moduleRows.replaceChildren(...steps.map((step) => moduleRow(step, batch)));
-    moduleChildren.replaceChildren(...steps.map(moduleChild));
-    modelView = { batch, steps, parameters, source: renderCode(steps, batch, features, featuresOut, parameters) };
-    write('network-copy-status', '');
-    showStep(0);
+    write('network-output-config', `${shapeTuple(shape)} → ${shapeTuple([...leading, featuresOut])} · dim=-1 对应 dim=${rank - 1}`);
+    const examples = [[], [10], [10, 5]].map((prefix) => {
+      const item = document.createElement('li');
+      item.textContent = `${shapeTuple([...prefix, features])} → ${shapeTuple([...prefix, featuresOut])}`;
+      return item;
+    });
+    byId('network-shape-examples').replaceChildren(...examples);
+    modelView = { shape, leading, steps, parameters, outputFanIn };
+    selectedStep = 0;
+    setPositions(shape);
+    refreshExample();
+    renderComparison();
+    codeView.parentElement.scrollTop = 0;
   }
 
   function moduleChild(step, index) {
@@ -251,6 +331,7 @@
     const name = document.createElement('code');
     const caption = document.createElement('span');
     button.type = 'button';
+    button.dataset.step = index;
     button.className = `button network-child network-child-${step.type}`;
     name.textContent = `self.${step.name}`;
     caption.textContent = `${step.stage} · ${step.code.split('(')[0]}`;
@@ -260,26 +341,8 @@
     return item;
   }
 
-  function forwardLine(step) {
-    return `x = self.${step.name}(x)`;
-  }
-
-  function renderCode(steps, batch, features, featuresOut, parameters) {
-    const prefix = [
-      'import torch', 'from torch import nn', '', '', 'class CustomNetwork(nn.Module):',
-      '    def __init__(self):', '        super().__init__()', '        # 定义并注册每个子模块',
-      ...steps.map((step) => `        self.${step.name} = ${step.code}  # ${step.stage}`),
-      '', '    def forward(self, x):', '        # 按顺序调用子模块',
-    ];
-    const body = steps.map((step) => `        ${forwardLine(step)}`);
-    const suffix = [
-      '        return x', '', '', '# 实例化模型，并准备一批输入样本',
-      'model = CustomNetwork()', 'model.eval()', `x = torch.zeros(${shapeTuple([batch, features])})`,
-      '', '# 通过 model(x) 执行一次前向传播', 'with torch.no_grad():', '    y = model(x)', '',
-      `assert y.shape == ${shapeTuple([batch, featuresOut])}`,
-      `assert sum(p.numel() for p in model.parameters()) == ${parameters}`, 'print(y.shape)', '',
-    ];
-    const lines = [...prefix, ...body, ...suffix];
+  function renderCode({ prefix, body, suffix }) {
+    const lines = [...prefix, ...body.map((line) => `        ${line}`), ...suffix];
     const fragment = document.createDocumentFragment();
     lines.forEach((line, index) => {
       if (index > 0) fragment.append('\n');
@@ -292,29 +355,75 @@
       } else fragment.append(line);
     });
     codeView.replaceChildren(fragment);
-    codeView.parentElement.scrollTop = 0;
     return lines.join('\n');
+  }
+
+  function refreshExample(revealCode = false) {
+    const vectors = positions.map((position) => vectorFor(position).slice(0, modelView.shape.at(-1)));
+    modelView.trace = evaluate(modelView.steps, vectors);
+    const example = pythonExample({ ...modelView, vectors, activationStyle: activationStyle.value, variableStyle: variableStyle.value });
+    modelView.forwardLines = example.body;
+    modelView.asModule = example.asModule;
+    modelView.source = renderCode(example);
+    moduleRows.replaceChildren(...modelView.steps.map((step) => moduleRow(step, modelView.leading, example.asModule)));
+    moduleChildren.replaceChildren(...modelView.steps.flatMap((step, index) => example.asModule(step) ? [moduleChild(step, index)] : []));
+    write('network-registration-note', activationStyle.value === 'module'
+      ? '父模型和各子模块都继承 nn.Module。点击子模块可查看对应的前向步骤。'
+      : 'Linear 注册为子模块，激活在 forward() 中调用函数。函数式 PReLU 的斜率仍注册为模型参数。');
+    write('network-copy-status', '');
+    showStep(selectedStep, revealCode);
+  }
+
+  const vectorText = (values) => `[${values.map(format).join(', ')}]`;
+
+  function renderStepValues(step, trace) {
+    const index = Number(positionSelect.value);
+    const input = trace.input[index];
+    const output = trace.output[index];
+    const entries = [['输入 X', vectorText(input)]];
+    if (trace.products) {
+      entries.push(['权重 W（每行对应一个输出）', `[${step.weight.map(vectorText).join(',\n ')}]`]);
+      entries.push(['矩阵乘积 XWᵀ', vectorText(trace.products[index])], ['偏置 b', vectorText(step.bias)]);
+    }
+    entries.push(['输出 Y', vectorText(output)]);
+    const items = entries.map(([label, value]) => {
+      const group = document.createElement('div');
+      const title = document.createElement('p');
+      const data = document.createElement('pre');
+      title.className = 'hint';
+      title.textContent = label;
+      data.className = 'network-vector mono';
+      data.textContent = value;
+      group.append(title, data);
+      return group;
+    });
+    write('network-step-vector-label', positions[index].label);
+    byId('network-step-numbers').replaceChildren(...items);
   }
 
   function showStep(index, revealCode = false) {
     selectedStep = index;
-    const { steps, batch, parameters } = modelView;
+    const { steps, leading, parameters, trace, asModule, forwardLines } = modelView;
     const step = steps[index];
     const isLinear = step.type === 'linear';
+    const component = asModule(step) ? step.code : step.activation.fn;
     previous.disabled = index === 0;
     next.disabled = index === steps.length - 1;
     write('network-step-position', `第 ${index + 1} 步 / 共 ${steps.length} 步`);
-    write('network-step-component', `${step.stage} · ${step.code}`);
-    write('network-step-line', forwardLine(step));
-    write('network-step-input', shapeTuple([batch, step.input]));
-    write('network-step-output', shapeTuple([batch, step.output]));
+    write('network-step-component', `${step.stage} · ${component}`);
+    write('network-step-line', forwardLines[index]);
+    write('network-step-input', shapeTuple([...leading, step.input]));
+    write('network-step-output', shapeTuple([...leading, step.output]));
     write('network-step-weight', isLinear ? shapeTuple([step.output, step.input]) : step.parameters ? shapeTuple([step.parameters]) : '无');
     write('network-step-bias', isLinear ? shapeTuple([step.output]) : '无');
     write('network-step-parameters', step.parameters);
     write('network-step-total', parameters);
     write('network-step-math', isLinear
-      ? `Y = XWᵀ + b。最后一维映射为 ${step.output} 个特征，批量维度保持 ${batch}。参数为 ${step.output} × ${step.input} + ${step.output} = ${step.parameters}。`
-      : `Y = f(X)。激活逐元素计算，形状保持 ${shapeTuple([batch, step.output])}。${step.parameters ? '此 PReLU 的所有特征共用一个可学习斜率。' : ''}`);
+      ? `Y = XWᵀ + b。每个特征向量使用同一组参数，最后一维映射为 ${step.output} 个特征。参数为 ${step.output} × ${step.input} + ${step.output} = ${step.parameters}。`
+      : step.activation === outputActivations.softmax
+        ? `沿最后一维（dim=${leading.length}）对每个向量单独归一化，形状保持 ${shapeTuple([...leading, step.output])}。`
+        : `Y = f(X)。${step.activation.label} 逐元素计算，形状保持 ${shapeTuple([...leading, step.output])}。${step.parameters ? '所有特征共用一个可学习斜率。' : ''}`);
+    renderStepValues(step, trace[index]);
 
     write('network-diagram-current', `当前步骤 ${index + 1} · ${step.stage} · ${step.code}`);
     diagram.setAttribute('aria-label', `全连接网络。${diagramLayers.map(({ title, width }) => `${title} ${width} 个节点`).join('，')}。当前步骤：${step.stage} ${step.code}。`);
@@ -323,8 +432,8 @@
       row.classList.toggle('is-selected', item === index);
       if (item === index) row.setAttribute('aria-current', 'step');
       else row.removeAttribute('aria-current');
-      moduleChildren.children[item].firstElementChild.setAttribute('aria-pressed', String(item === index));
     }
+    for (const button of moduleChildren.querySelectorAll('button')) button.setAttribute('aria-pressed', String(Number(button.dataset.step) === index));
     codeView.querySelector('[aria-current]')?.removeAttribute('aria-current');
     const line = codeView.querySelector(`[data-forward-step="${index}"]`);
     line.setAttribute('aria-current', 'step');
@@ -423,6 +532,52 @@
     else renderRegression(fields);
   }
 
+  function renderComparison() {
+    const z0 = compareForm.elements.z0.valueAsNumber;
+    const z1 = compareForm.elements.z1.valueAsNumber;
+    const difference = z1 - z0;
+    const sigmoid = activations.sigmoid.apply;
+    const p = sigmoid(difference);
+    const normalized = softmax([z0, z1]).probabilities;
+    const independent = [sigmoid(z0), sigmoid(z1)];
+    const winner = difference === 0 ? '并列' : `类别 ${difference > 0 ? 1 : 0}`;
+    const hits = [z0, z1].flatMap((score, index) => score >= 0 ? [index] : []);
+    const independentDecision = hits.length ? `类别 ${hits.join('、')}${hits.length === 2 ? ' 同时选中' : ''}` : '均未选中';
+    const singleParams = modelView.outputFanIn + 1;
+    const display = (value) => value > 0 && value < 0.000001 ? value.toExponential(3).replace('-', '−') : format(value);
+    const rows = [
+      ['单输出 Sigmoid', [sigmoid(-difference), p], winner, singleParams],
+      ['双输出 Softmax', normalized, winner, 2 * singleParams],
+      ['两个独立 Sigmoid', independent, independentDecision, 2 * singleParams],
+    ];
+    byId('network-compare-rows').replaceChildren(...rows.map(([name, probabilities, decision, count]) => {
+      const row = document.createElement('tr');
+      const header = document.createElement('th');
+      header.scope = 'row';
+      header.textContent = name;
+      row.append(header);
+      for (const value of [...probabilities.map(display), format(probabilities[0] + probabilities[1]), decision, count]) {
+        row.insertCell().textContent = value;
+      }
+      return row;
+    }));
+    write('network-compare-equivalence', `Softmax(z₀, z₁)₁ = 1 / (1 + exp(z₀ − z₁)) = σ(z₁ − z₀) = σ(${format(difference)}) ≈ ${display(p)}`);
+    write('network-compare-note', `当前输出层输入宽度为 ${modelView.outputFanIn}，每个输出对应 ${modelView.outputFanIn} 个权重和 1 个偏置。`);
+  }
+
+  function applyCoursePreset(head) {
+    const fields = structureForm.elements;
+    fields.features.value = 3;
+    fields.depth.value = 2;
+    stages.slice(0, 2).forEach(({ input, select }, index) => {
+      input.value = 4;
+      select.value = String(hiddenActivations.findIndex((activation) => activation.label === defaultActivations[index]));
+    });
+    fields.featuresOut.value = head === 'softmax' ? 2 : 1;
+    fields.outputActivation.value = head;
+    structureForm.dispatchEvent(new Event('input'));
+  }
+
   if (context) {
     new ResizeObserver(drawNetwork).observe(diagram);
     document.addEventListener('lab-theme-change', drawNetwork);
@@ -431,6 +586,27 @@
   next.addEventListener('click', () => showStep(selectedStep + 1, true));
   byId('network-restart').addEventListener('click', () => showStep(0, true));
   copyButton.addEventListener('click', copyCode);
+  byId('network-preset-softmax').addEventListener('click', () => applyCoursePreset('softmax'));
+  byId('network-preset-sigmoid').addEventListener('click', () => applyCoursePreset('sigmoid'));
+  structureForm.addEventListener('reset', () => {
+    editedInputs.clear();
+    positionSelect.value = '0';
+    activationStyle.value = 'module';
+    variableStyle.value = 'reuse';
+  });
+  positionSelect.addEventListener('input', () => {
+    syncInputFields();
+    renderStepValues(modelView.steps[selectedStep], modelView.trace[selectedStep]);
+  });
+  valuesForm.addEventListener('submit', (event) => event.preventDefault());
+  valuesForm.querySelector('[data-reset]').addEventListener('click', () => {
+    editedInputs.clear();
+    positionSelect.value = '0';
+    syncInputFields();
+    refreshExample(true);
+  });
+  for (const select of [activationStyle, variableStyle]) select.addEventListener('input', () => refreshExample(true));
   bindControls(structureForm, renderStructure);
   bindControls(outputForm, renderOutput);
+  bindControls(compareForm, renderComparison);
 })();
