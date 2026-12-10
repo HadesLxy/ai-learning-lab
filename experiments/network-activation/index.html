@@ -31,10 +31,11 @@
     <div class="lab-intro">
       <h1>神经网络结构与激活函数选择</h1>
       <p class="takeaway"><strong>隐藏层可以用激活函数表达非线性，输出端按任务把原始结果转成可读的预测。</strong></p>
-      <p class="definition">深度学习笔记第 3.28～3.31 节。配置一个全连接网络，查看每一步的形状，再为不同任务解释输出。</p>
+      <p class="definition">深度学习笔记第 3.28～3.31 节和第 4.1～4.7 节。配置全连接网络，构建自定义模型，逐步查看前向传播，再为不同任务解释输出。</p>
     </div>
-    <nav class="activation-index" id="network-index" aria-label="综合实验索引">
+    <nav class="activation-index network-index" id="network-index" aria-label="综合实验索引">
       <a href="#network-structure">神经网络结构</a>
+      <a href="#network-forward">自定义模型与前向传播</a>
       <a href="#network-output">输出层激活选择</a>
       <a href="#activation-roadmap">激活函数设计思路</a>
     </nav>
@@ -51,8 +52,9 @@
             <div class="range-field"><label for="network-batch">批量大小 B</label><output data-value-for="batch" for="network-batch">2</output><input type="range" id="network-batch" name="batch" min="1" max="8" value="2"></div>
             <div class="range-field"><label for="network-depth">隐藏层数量</label><output data-value-for="depth" for="network-depth">2</output><input type="range" id="network-depth" name="depth" min="0" max="4" value="2"></div>
             <div class="controls" id="network-hidden-controls"></div>
+            <div class="range-field"><label for="network-features-out">输出特征数</label><output data-value-for="featuresOut" for="network-features-out">3</output><input type="range" id="network-features-out" name="featuresOut" min="1" max="8" value="3"></div>
             <p class="hint" id="network-output-config"></p>
-            <a class="button" href="#network-output">设置输出任务</a>
+            <a class="button" href="#network-forward">查看分步前向传播</a>
           </div>
         </form>
         <div class="lab-stack">
@@ -62,13 +64,14 @@
               <canvas class="topology-canvas" id="network-diagram" role="img" aria-label="全连接网络的输入、隐藏层与输出。"></canvas>
             </div>
             <div class="legend"><span><i aria-hidden="true"></i>输入特征</span><span><i aria-hidden="true"></i>隐藏神经元</span><span><i aria-hidden="true"></i>输出神经元</span></div>
-            <p class="hint activation-result">每两列之间全连接。连线对应权重，偏置按输出神经元计数。</p>
+            <p class="hint activation-result" id="network-diagram-current"></p>
+            <p class="hint activation-result">每对相邻列全连接。连线对应权重，偏置按输出神经元计数。</p>
           </figure>
           <section class="panel" aria-labelledby="network-modules-title">
             <div class="panel-heading"><h3 id="network-modules-title">计算模块与张量形状</h3></div>
             <dl class="readouts network-readouts" role="status">
               <div><dt>图中的隐藏层</dt><dd id="network-hidden-count"></dd></div>
-              <div><dt>Sequential 模块数</dt><dd id="network-module-count"></dd></div>
+              <div><dt>模型内的子模块</dt><dd id="network-module-count"></dd></div>
               <div><dt>可学习参数总量</dt><dd id="network-parameter-count"></dd></div>
             </dl>
             <div class="activation-table-wrap" tabindex="0" aria-label="逐模块的输入、输出形状和参数量">
@@ -78,21 +81,56 @@
               </table>
             </div>
             <p class="hint activation-result" id="network-parameter-formula">Linear 参数量 = 输入特征数 × 输出特征数 + 输出特征数。</p>
-            <p class="hint activation-result">Linear 转换最后一维。隐藏激活保持形状，所选 PReLU 每层增加一个共享参数。预测转换写在模型前向调用之后。</p>
+            <p class="hint activation-result">Linear 转换最后一维。隐藏激活保持形状，所选 PReLU 每层增加一个共享参数。</p>
           </section>
         </div>
       </div>
-      <section class="panel activation-result" aria-labelledby="network-code-title">
-        <div class="panel-heading"><h3 id="network-code-title">PyTorch 模块构造与前向示例</h3></div>
-        <p class="hint">代码使用随机初始化的权重和全零输入，在评估模式执行一次前向传播，用于核对形状与参数数量。</p>
-        <pre class="forward-code" tabindex="0" aria-labelledby="network-code-title"><code id="network-code"></code></pre>
-      </section>
+    </section>
+
+    <section class="activation-section" id="network-forward" aria-labelledby="network-forward-title">
+      <div class="activation-heading"><h2 id="network-forward-title">自定义模型与分步前向传播</h2><a href="#network-index">返回实验索引</a></div>
+      <p class="takeaway"><strong><code>__init__()</code> 定义并注册组件，<code>forward()</code> 决定输入依次经过哪些组件。</strong></p>
+      <p class="definition">网页按组件追踪张量形状。生成的 PyTorch 示例用全零输入和初始化的权重执行一次评估模式的前向传播。真实训练还会根据目标更新模型参数，属于后续内容。</p>
+      <div class="network-forward-grid activation-layout">
+        <section class="panel" aria-labelledby="network-walkthrough-title">
+          <div class="panel-heading"><h3 id="network-walkthrough-title">前向步骤</h3><span class="hint" id="network-step-position" role="status"></span></div>
+          <div class="step-controls" role="group" aria-label="前向传播步进控制">
+            <button class="button" type="button" id="network-previous">上一步</button>
+            <button class="button" type="button" id="network-next">下一步</button>
+            <button class="button" type="button" id="network-restart">重新开始</button>
+          </div>
+          <p class="hint" id="network-step-component"></p>
+          <p class="formula activation-result" id="network-step-line"></p>
+          <dl class="readouts activation-result" aria-label="当前组件的形状和参数">
+            <div><dt>输入形状</dt><dd id="network-step-input"></dd></div>
+            <div><dt>输出形状</dt><dd id="network-step-output"></dd></div>
+            <div><dt>权重形状</dt><dd id="network-step-weight"></dd></div>
+            <div><dt>偏置形状</dt><dd id="network-step-bias"></dd></div>
+            <div><dt>组件参数</dt><dd id="network-step-parameters"></dd></div>
+            <div><dt>模型参数总量</dt><dd id="network-step-total"></dd></div>
+          </dl>
+          <p class="hint activation-result" id="network-step-math"></p>
+        </section>
+        <section class="panel" aria-labelledby="network-code-title">
+          <div class="panel-heading"><h3 id="network-code-title">PyTorch 自定义模型代码</h3><button class="button" type="button" id="network-copy-code">复制代码</button></div>
+          <p class="hint" id="network-copy-status" role="status"></p>
+          <pre class="forward-code network-code-scroll" tabindex="0" aria-labelledby="network-code-title"><code id="network-code"></code></pre>
+        </section>
+      </div>
+      <figure class="panel activation-result" aria-labelledby="network-module-tree-title">
+        <figcaption class="panel-heading"><h3 id="network-module-tree-title">模型与子模块的嵌套关系</h3></figcaption>
+        <p class="hint">父模型和各个子模块都继承 <code>nn.Module</code>。子模块通过 <code>self</code> 属性注册，点击它们可以查看对应的前向步骤。</p>
+        <div class="network-module-tree activation-result">
+          <div class="network-tree-root"><code>CustomNetwork</code><span class="hint">父 Module</span></div>
+          <ol class="network-children" id="network-module-children" aria-label="注册的子模块"></ol>
+        </div>
+      </figure>
     </section>
 
     <section class="activation-section" id="network-output" aria-labelledby="network-output-title">
       <div class="activation-heading"><h2 id="network-output-title">输出层激活函数选择</h2><a href="#network-index">返回实验索引</a></div>
       <p class="takeaway"><strong>二分类把一个得分变成正类概率，互斥多分类把一组得分变成概率分布，普通回归直接读出数值。</strong></p>
-      <p class="definition">在这里手动给定一个样本的输出得分，观察预测阶段的转换。实际训练时是否显式添加输出激活，要看损失函数接收的是原始得分还是转换后的结果。</p>
+      <p class="definition">这里使用独立设定的单样本得分，观察预测阶段的转换。实际训练时是否显式添加输出激活，要看损失函数接收的是原始得分还是转换后的结果。</p>
       <div class="lab-layout activation-layout">
         <form class="panel" id="network-output-controls">
           <div class="panel-heading"><h3>任务与原始输出</h3><button class="button" type="button" data-reset>恢复输出默认值</button></div>

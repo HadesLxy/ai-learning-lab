@@ -329,13 +329,25 @@ button.network-node:hover { border-color: var(--violet); }
 /* 综合实验中，结构节点与计算步骤使用各自的标记。 */
 .network-stage-controls { padding: .65rem .75rem .75rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--canvas); }
 .network-stage-controls legend { padding-inline: .25rem; }
+.network-index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .topology-scroller { overflow-x: auto; border: 1px solid var(--border); border-radius: .65rem; background-color: var(--canvas); }
 .topology-canvas { display: block; width: 100%; min-width: var(--topology-width, 288px); height: 15.5rem; }
 .network-readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .network-module { display: inline-block; padding: .15rem .35rem; border-radius: .28rem; }
 .network-module-linear { background: var(--blue-soft); color: var(--blue); }
 .network-module-activation { background: var(--accent-soft); color: var(--accent); }
-.network-module-prediction { background: var(--violet-soft); color: var(--violet); }
+.network-forward-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 1rem; align-items: start; }
+.network-code-scroll { max-height: 30rem; }
+.network-code-scroll [aria-current="step"] { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 .15rem var(--accent-soft); }
+.network-module-tree { padding: .85rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--canvas); }
+.network-tree-root { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.network-tree-root code { color: var(--accent); font-weight: 700; }
+.network-children { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .5rem; margin: .65rem 0 0; padding: .6rem 0 0 .7rem; border-left: 1px solid var(--border); list-style: none; }
+.network-child { display: grid; justify-items: start; gap: .15rem; width: 100%; height: 100%; text-align: left; }
+.network-child-linear code { color: var(--blue); }
+.network-child-activation code { color: var(--accent); }
+.network-child span { color: var(--muted); font-weight: 400; font-size: .82rem; }
+.network-child[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 
 /* 思路图用分支线和连续节点显示各条设计线索。 */
 .roadmap-origin { position: relative; max-width: 48rem; margin: 1rem auto 0; }
@@ -364,6 +376,7 @@ button.network-node:hover { border-color: var(--violet); }
   .shell { width: calc(100% - 2rem); }
   .activation-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero, .lab-layout, .matrix-lab { grid-template-columns: minmax(0, 1fr); }
+  .network-forward-grid { grid-template-columns: minmax(0, 1fr); }
   .hero { padding-block: 2.4rem; }
   .hero-diagram { max-width: 34rem; }
   .header-inner, .footer-inner { min-height: 3.8rem; }

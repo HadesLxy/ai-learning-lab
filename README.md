@@ -10,7 +10,7 @@ AI 交互式学习实验室，适合配合有道云笔记理解机器学习、�
 | [全连接层张量形状转换](./experiments/linear-shapes/index.html) | 调整输入形状、输出特征数和偏置开关，观察形状与参数量 |
 | [全连接层前向传播](./experiments/linear-matmul/index.html) | 编辑 `nn.Linear(2, 3)` 的输入、PyTorch 权重和偏置，逐项查看矩阵乘法，并切换单条、批量、三维张量 |
 | [激活函数](./experiments/activation-functions/index.html) | 对应深度学习笔记第 3.1～3.27 节。包含激活函数及导数、梯度连乘、Softmax、ReLU 变体、ELU、SiLU、GELU 和 Softplus 的交互对比及 PyTorch API |
-| [神经网络结构与激活函数选择](./experiments/network-activation/index.html) | 激活函数专题的综合应用，对应第 3.28～3.31 节。配置网络，查看形状、模块与参数量，并比较三种任务的预测输出 |
+| [神经网络结构与激活函数选择](./experiments/network-activation/index.html) | 对应第 3.28～3.31 节与第 4.1～4.7 节。配置网络、生成并复制自定义 `nn.Module`，分步查看前向形状与参数量，并比较三种任务的预测输出 |
 
 ## 目录结构
 
@@ -30,7 +30,7 @@ ai-learning-lab/
 │   ├── linear-shapes/                 # 独立页面和 shapes.js
 │   ├── linear-matmul/                 # 独立页面和 matmul.js
 │   ├── activation-functions/         # 激活函数与 Softmax 专题
-│   └── network-activation/           # 网络结构与输出选择综合实验
+│   └── network-activation/           # 自定义模型、前向传播与输出选择
 ├── .nojekyll                          # 按原样发布静态文件
 └── AGENTS.md                          # 实验开发和验证规范
 ```

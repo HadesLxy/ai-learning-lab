@@ -8,6 +8,11 @@
   const structureForm = byId('network-structure-controls');
   const outputForm = byId('network-output-controls');
   const moduleRows = byId('network-module-rows');
+  const moduleChildren = byId('network-module-children');
+  const codeView = byId('network-code');
+  const previous = byId('network-previous');
+  const next = byId('network-next');
+  const copyButton = byId('network-copy-code');
   const diagram = byId('network-diagram');
   const context = diagram.getContext('2d');
 
@@ -24,13 +29,10 @@
     { label: 'GELU', code: 'nn.GELU(approximate="none")' },
     { label: 'Softplus', code: 'nn.Softplus(beta=1.0)' },
   ];
-  const tasks = {
-    binary: { method: 'Sigmoid', code: 'torch.sigmoid(raw)' },
-    multiclass: { method: 'Softmax', code: 'torch.softmax(raw, dim=-1)' },
-    regression: { method: '线性输出', code: 'raw' },
-  };
+  const taskMethods = { binary: 'Sigmoid', multiclass: 'Softmax', regression: '线性输出' };
   let diagramLayers = [];
-  let configuredHead;
+  let modelView;
+  let selectedStep = 0;
 
   function rangeField({ name, text, min, max, value, step = 1 }) {
     const field = document.createElement('div');
@@ -110,7 +112,7 @@
   function readHead() {
     const task = outputForm.elements.task.value;
     const width = task === 'multiclass' ? outputForm.elements.classes.valueAsNumber : 1;
-    return { task, width, ...tasks[task] };
+    return { task, width, method: taskMethods[task] };
   }
 
   function drawNetwork() {
@@ -135,35 +137,42 @@
       x: 46 + index * gap,
       ys: Array.from({ length: layer.width }, (_, item) => center + (item - (layer.width - 1) / 2) * 25),
     }));
+    const step = modelView.steps[selectedStep];
 
     // 图中每根连线代表相邻两层之间的一个权重，所有连线先于节点绘制。
-    context.strokeStyle = color('muted');
-    context.lineWidth = 1;
-    context.globalAlpha = 0.29;
-    context.beginPath();
-    for (let index = 1; index < columns.length; index++) {
-      const left = columns[index - 1];
-      const right = columns[index];
-      for (const y1 of left.ys) {
-        for (const y2 of right.ys) {
-          context.moveTo(left.x, y1);
-          context.lineTo(right.x, y2);
+    function drawConnections(active) {
+      context.strokeStyle = color(active ? 'accent' : 'muted');
+      context.lineWidth = active ? 1.5 : 1;
+      context.globalAlpha = active ? 0.64 : 0.29;
+      context.beginPath();
+      columns.forEach((right, index) => {
+        const highlighted = index === step.layer && step.type === 'linear';
+        if (index === 0 || highlighted !== active) return;
+        const left = columns[index - 1];
+        for (const y1 of left.ys) {
+          for (const y2 of right.ys) {
+            context.moveTo(left.x, y1);
+            context.lineTo(right.x, y2);
+          }
         }
-      }
+      });
+      context.stroke();
     }
-    context.stroke();
+    drawConnections(false);
+    drawConnections(true);
     context.globalAlpha = 1;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    for (const { x, ys, ink, title, width: units } of columns) {
-      context.fillStyle = color('text');
+    for (const [index, { x, ys, ink, title, width: units }] of columns.entries()) {
+      const active = index === step.layer;
+      context.fillStyle = color(active ? 'accent' : 'text');
       context.font = '600 14px system-ui, sans-serif';
       context.fillText(title, x, 21);
       context.fillStyle = color(ink);
       context.font = '13px ui-monospace, Consolas, monospace';
       context.fillText(String(units), x, height - 18);
       context.strokeStyle = color(ink);
-      context.lineWidth = 1.5;
+      context.lineWidth = active ? 2.6 : 1.5;
       for (const y of ys) {
         context.beginPath();
         context.arc(x, y, 7.5, 0, Math.PI * 2);
@@ -195,13 +204,13 @@
     const batch = fields.batch.valueAsNumber;
     const features = fields.features.valueAsNumber;
     const depth = fields.depth.valueAsNumber;
-    const head = readHead();
+    const featuresOut = fields.featuresOut.valueAsNumber;
     const steps = [];
     let width = features;
     diagramLayers = [{ title: '输入', width: features, ink: 'blue' }];
 
-    function addLinear(stage, output) {
-      steps.push({ stage, type: 'linear', code: `nn.Linear(${width}, ${output})`, input: width, output, parameters: (width + 1) * output });
+    function addLinear(stage, layer, name, output) {
+      steps.push({ stage, layer, name, type: 'linear', code: `nn.Linear(${width}, ${output})`, input: width, output, parameters: (width + 1) * output });
       width = output;
     }
 
@@ -209,48 +218,143 @@
       group.hidden = index >= depth;
       if (group.hidden) return;
       const activation = hiddenActivations[Number(select.value)];
-      addLinear(name, input.valueAsNumber);
+      const layer = index + 1;
+      addLinear(name, layer, `linear${layer}`, input.valueAsNumber);
       if (activation.code) {
-        steps.push({ stage: name, type: 'activation', code: activation.code, input: width, output: width, parameters: activation.parameters ?? 0 });
+        steps.push({
+          stage: name, layer, name: `activation${layer}`, type: 'activation', code: activation.code,
+          input: width, output: width, parameters: activation.parameters ?? 0,
+        });
       }
       diagramLayers.push({ title: name, width, ink: 'accent' });
     });
-    addLinear('输出层', head.width);
-    diagramLayers.push({ title: '输出', width: head.width, ink: 'violet' });
+    addLinear('输出层', depth + 1, 'output', featuresOut);
+    diagramLayers.push({ title: '输出', width: featuresOut, ink: 'violet' });
     diagram.style.setProperty('--topology-width', `${Math.max(288, diagramLayers.length * 80)}px`);
-    diagram.setAttribute('aria-label', `全连接网络：${diagramLayers.map(({ title, width: units }) => `${title} ${units} 个节点`).join('，')}。`);
-    drawNetwork();
 
     const parameters = steps.reduce((sum, step) => sum + step.parameters, 0);
     write('network-hidden-count', depth);
     write('network-module-count', steps.length);
     write('network-parameter-count', parameters);
     write('network-parameter-formula', `Linear 参数量 = (输入特征数 + 1) × 输出特征数。当前总量 = ${steps.filter((step) => step.parameters > 0).map((step) => step.parameters).join(' + ')} = ${parameters}。`);
-    write('network-output-config', `当前输出：${head.width} 个神经元 · ${head.method}`);
-    const table = steps.map((step) => moduleRow(step, batch));
-    if (head.task !== 'regression') {
-      table.push(moduleRow({ stage: '预测转换', code: head.code, type: 'prediction', input: width, output: width, parameters: 0 }, batch));
+    write('network-output-config', `模型输出形状 ${shapeTuple([batch, featuresOut])}`);
+    moduleRows.replaceChildren(...steps.map((step) => moduleRow(step, batch)));
+    moduleChildren.replaceChildren(...steps.map(moduleChild));
+    modelView = { batch, steps, parameters, source: renderCode(steps, batch, features, featuresOut, parameters) };
+    write('network-copy-status', '');
+    showStep(0);
+  }
+
+  function moduleChild(step, index) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    const name = document.createElement('code');
+    const caption = document.createElement('span');
+    button.type = 'button';
+    button.className = `button network-child network-child-${step.type}`;
+    name.textContent = `self.${step.name}`;
+    caption.textContent = `${step.stage} · ${step.code.split('(')[0]}`;
+    button.append(name, caption);
+    button.addEventListener('click', () => showStep(index, true));
+    item.append(button);
+    return item;
+  }
+
+  function forwardLine(step) {
+    return `x = self.${step.name}(x)`;
+  }
+
+  function renderCode(steps, batch, features, featuresOut, parameters) {
+    const prefix = [
+      'import torch', 'from torch import nn', '', '', 'class CustomNetwork(nn.Module):',
+      '    def __init__(self):', '        super().__init__()', '        # 定义并注册每个子模块',
+      ...steps.map((step) => `        self.${step.name} = ${step.code}  # ${step.stage}`),
+      '', '    def forward(self, x):', '        # 按顺序调用子模块',
+    ];
+    const body = steps.map((step) => `        ${forwardLine(step)}`);
+    const suffix = [
+      '        return x', '', '', '# 实例化模型，并准备一批输入样本',
+      'model = CustomNetwork()', 'model.eval()', `x = torch.zeros(${shapeTuple([batch, features])})`,
+      '', '# 通过 model(x) 执行一次前向传播', 'with torch.no_grad():', '    y = model(x)', '',
+      `assert y.shape == ${shapeTuple([batch, featuresOut])}`,
+      `assert sum(p.numel() for p in model.parameters()) == ${parameters}`, 'print(y.shape)', '',
+    ];
+    const lines = [...prefix, ...body, ...suffix];
+    const fragment = document.createDocumentFragment();
+    lines.forEach((line, index) => {
+      if (index > 0) fragment.append('\n');
+      const step = index - prefix.length;
+      if (step >= 0 && step < body.length) {
+        const highlight = document.createElement('span');
+        highlight.dataset.forwardStep = step;
+        highlight.textContent = line;
+        fragment.append(highlight);
+      } else fragment.append(line);
+    });
+    codeView.replaceChildren(fragment);
+    codeView.parentElement.scrollTop = 0;
+    return lines.join('\n');
+  }
+
+  function showStep(index, revealCode = false) {
+    selectedStep = index;
+    const { steps, batch, parameters } = modelView;
+    const step = steps[index];
+    const isLinear = step.type === 'linear';
+    previous.disabled = index === 0;
+    next.disabled = index === steps.length - 1;
+    write('network-step-position', `第 ${index + 1} 步 / 共 ${steps.length} 步`);
+    write('network-step-component', `${step.stage} · ${step.code}`);
+    write('network-step-line', forwardLine(step));
+    write('network-step-input', shapeTuple([batch, step.input]));
+    write('network-step-output', shapeTuple([batch, step.output]));
+    write('network-step-weight', isLinear ? shapeTuple([step.output, step.input]) : step.parameters ? shapeTuple([step.parameters]) : '无');
+    write('network-step-bias', isLinear ? shapeTuple([step.output]) : '无');
+    write('network-step-parameters', step.parameters);
+    write('network-step-total', parameters);
+    write('network-step-math', isLinear
+      ? `Y = XWᵀ + b。最后一维映射为 ${step.output} 个特征，批量维度保持 ${batch}。参数为 ${step.output} × ${step.input} + ${step.output} = ${step.parameters}。`
+      : `Y = f(X)。激活逐元素计算，形状保持 ${shapeTuple([batch, step.output])}。${step.parameters ? '此 PReLU 的所有特征共用一个可学习斜率。' : ''}`);
+
+    write('network-diagram-current', `当前步骤 ${index + 1} · ${step.stage} · ${step.code}`);
+    diagram.setAttribute('aria-label', `全连接网络。${diagramLayers.map(({ title, width }) => `${title} ${width} 个节点`).join('，')}。当前步骤：${step.stage} ${step.code}。`);
+    drawNetwork();
+    for (const [item, row] of [...moduleRows.children].entries()) {
+      row.classList.toggle('is-selected', item === index);
+      if (item === index) row.setAttribute('aria-current', 'step');
+      else row.removeAttribute('aria-current');
+      moduleChildren.children[item].firstElementChild.setAttribute('aria-pressed', String(item === index));
     }
-    moduleRows.replaceChildren(...table);
+    codeView.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    const line = codeView.querySelector(`[data-forward-step="${index}"]`);
+    line.setAttribute('aria-current', 'step');
+    if (revealCode) {
+      const frame = codeView.parentElement;
+      const bounds = frame.getBoundingClientRect();
+      const lineBounds = line.getBoundingClientRect();
+      if (lineBounds.top < bounds.top || lineBounds.bottom > bounds.bottom) {
+        frame.scrollTop += lineBounds.top - bounds.top - frame.clientHeight / 3;
+      }
+    }
+  }
 
-    const declarations = steps.map((step) => `    ${step.code},  # ${step.stage}`).join('\n');
-    write('network-code', `import torch
-from torch import nn
-
-model = nn.Sequential(
-${declarations}
-)
-model.eval()
-
-x = torch.zeros(${shapeTuple([batch, features])})
-with torch.no_grad():
-    raw = model(x)  # 原始输出
-    prediction = ${head.code}  # 预测阶段的输出
-
-assert raw.shape == prediction.shape == ${shapeTuple([batch, head.width])}
-assert sum(p.numel() for p in model.parameters()) == ${parameters}
-print(prediction.shape)`);
-    configuredHead = head;
+  async function copyCode() {
+    const source = modelView.source;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(source);
+      copied = true;
+    } catch {
+      // 本地文件或受限浏览器可以使用选区复制作为后备。
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(codeView);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch { /* 保留选区供手动复制。 */ }
+      if (copied) selection.removeAllRanges();
+    }
+    write('network-copy-status', copied ? '已复制完整代码。' : '已选中代码，可按 Ctrl+C 或 ⌘+C 复制。');
   }
 
   function renderReadouts(readings) {
@@ -317,14 +421,16 @@ print(prediction.shape)`);
     if (task === 'binary') renderBinary(fields);
     else if (task === 'multiclass') renderMulticlass(width);
     else renderRegression(fields);
-
-    if (task !== configuredHead.task || width !== configuredHead.width) renderStructure();
   }
 
   if (context) {
     new ResizeObserver(drawNetwork).observe(diagram);
     document.addEventListener('lab-theme-change', drawNetwork);
   }
+  previous.addEventListener('click', () => showStep(selectedStep - 1, true));
+  next.addEventListener('click', () => showStep(selectedStep + 1, true));
+  byId('network-restart').addEventListener('click', () => showStep(0, true));
+  copyButton.addEventListener('click', copyCode);
   bindControls(structureForm, renderStructure);
   bindControls(outputForm, renderOutput);
 })();
