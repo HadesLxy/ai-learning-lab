@@ -330,6 +330,15 @@ button.network-node:hover { border-color: var(--violet); }
 .network-stage-controls { padding: .65rem .75rem .75rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--canvas); }
 .network-stage-controls legend { padding-inline: .25rem; }
 .network-index { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+#chapter-four-title { margin: 1.2rem 0 .65rem; font-size: 1.15rem; }
+#checkpoint-input { scroll-margin-top: .8rem; }
+.checkpoint-tensors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .8rem; }
+.checkpoint-tensors > div { min-width: 0; }
+.checkpoint-errors { margin-bottom: 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+.checkpoint-errors:empty { display: none; }
+.checkpoint-flows { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.checkpoint-flows li { padding: .65rem .8rem; border-left: 2px solid var(--accent); border-radius: 0 .4rem .4rem 0; background: var(--canvas); overflow-wrap: anywhere; }
+.checkpoint-code { max-height: 26rem; }
 .topology-scroller { overflow-x: auto; border: 1px solid var(--border); border-radius: .65rem; background-color: var(--canvas); }
 .topology-canvas { display: block; width: 100%; min-width: var(--topology-width, 288px); height: 15.5rem; }
 .network-readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }

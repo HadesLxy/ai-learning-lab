@@ -11,6 +11,7 @@
   <script src="../../assets/js/diagrams.js" defer></script>
   <script src="./network-model.js" defer></script>
   <script src="./network-containers.js" defer></script>
+  <script src="./network-checkpoint.js" defer></script>
   <script src="./network-parameters.js" defer></script>
   <script src="./network-lab.js" defer></script>
 </head>
@@ -37,11 +38,17 @@
       <p class="takeaway"><strong>隐藏层可以用激活函数表达非线性，输出端按任务把原始结果转成可读的预测。</strong></p>
       <p class="definition">深度学习笔记第 3.28～3.31 节与第 4.1～4.20 节。配置全连接网络，核对数值前向，查看参数与状态字典。</p>
     </div>
-    <nav class="activation-index network-index" id="network-index" aria-label="综合实验索引">
+    <h2 id="chapter-four-title">第 4 章 · 神经网络模型</h2>
+    <nav class="activation-index network-index" id="network-index" aria-labelledby="chapter-four-title">
       <a href="#network-structure">神经网络结构</a>
       <a href="#network-forward">自定义模型与前向传播</a>
-      <a href="#network-sequential">Sequential 与模块注册</a>
       <a href="#network-parameters">模型参数与状态字典</a>
+      <a href="../model-summary/index.html#model-summary">模型 Summary</a>
+      <a href="#checkpoint-input">设备与预测检查</a>
+      <a href="#network-sequential">Sequential 与模块注册</a>
+      <a href="#network-checkpoint">模型保存与加载</a>
+    </nav>
+    <nav class="activation-index network-index activation-result" aria-label="激活函数综合应用">
       <a href="#network-classifier">二分类输出对比</a>
       <a href="#network-output">输出层激活选择</a>
       <a href="#activation-roadmap">激活函数设计思路</a>
@@ -284,6 +291,80 @@ print(list(model.state_dict()))</code></pre>
           <div><dt>Tuple</dt><dd><code>named_parameters()</code> 每次产生一个有序二元组 <code>(名称, Parameter)</code>，可直接解包。</dd></div>
           <div><dt>OrderedDict</dt><dd><code>state_dict()</code> 默认返回按插入顺序保留键值项的映射，既能存模型参数，也能存持久化缓冲区。当前模型没有额外的持久化缓冲区。它是浅拷贝，其中的张量仍引用模型状态。</dd></div>
         </dl>
+      </section>
+    </section>
+
+    <section class="activation-section" id="network-checkpoint" aria-labelledby="network-checkpoint-title">
+      <div class="activation-heading"><h2 id="network-checkpoint-title">模型保存与加载（Save &amp; Load）</h2><a href="#network-index">返回第 4 章导航</a></div>
+      <p class="takeaway"><strong>重新搭好同一个网络，再装回保存的参数，同一份输入就会得到相同的输出。</strong></p>
+      <p class="definition">对应笔记第 4.43～4.50 节。默认使用 3 → 4 → 4 → 2 的 Sequential 模型。先 Save，再随机初始化当前模型，最后 Load，观察输出能否恢复。这里的模型未经过训练。</p>
+      <div class="network-forward-grid activation-layout">
+        <section class="panel" aria-labelledby="checkpoint-controls-title">
+          <div class="panel-heading"><h3 id="checkpoint-controls-title">当前模型与存档</h3><button class="button" id="checkpoint-reset" type="button">恢复实验默认值</button></div>
+          <p class="formula" id="checkpoint-architecture"></p>
+          <p class="hint activation-result" id="checkpoint-counts"></p>
+          <div class="step-controls activation-result" role="group" aria-label="模型和存档操作">
+            <button class="button" id="checkpoint-random" type="button">随机初始化</button>
+            <button class="button" id="checkpoint-save" type="button">Save 保存</button>
+            <button class="button" id="checkpoint-load" type="button" disabled>Load 加载</button>
+            <button class="button" id="checkpoint-clear" type="button" disabled>清空存档</button>
+          </div>
+          <p class="hint activation-result" id="checkpoint-status" role="status"></p>
+          <fieldset class="controls activation-result"><legend>重建当前模型，保留存档</legend>
+            <div class="select-field"><label for="checkpoint-width">第一隐藏层宽度</label><div class="select-wrap"><select id="checkpoint-width"><option value="4">4 个神经元</option><option value="5">5 个神经元</option><option value="6">6 个神经元</option></select></div></div>
+            <div class="select-field"><label for="checkpoint-names">参数命名</label><div class="select-wrap"><select id="checkpoint-names"><option value="sequential">按位置 · 0.weight</option><option value="custom">按模块名 · linear1.weight</option></select></div></div>
+            <div class="select-field"><label for="checkpoint-activation">第一隐藏层激活</label><div class="select-wrap"><select id="checkpoint-activation"><option>Tanh</option><option>ReLU</option><option>Sigmoid</option></select></div></div>
+          </fieldset>
+          <p class="hint activation-result">选择新结构会创建一套新参数。Load 先核对名称和形状，再整体替换当前参数。实际的 PyTorch 调用报错前可能已复制匹配项，处理失败后宜重新构建模型。</p>
+          <p class="hint activation-result" id="checkpoint-compatibility" role="status"></p>
+          <ul class="checkpoint-errors" id="checkpoint-load-errors"></ul>
+        </section>
+        <section class="panel" id="checkpoint-input" aria-labelledby="checkpoint-input-title">
+          <div class="panel-heading"><h3 id="checkpoint-input-title">预测前检查</h3><button class="button" id="checkpoint-forward" type="button">执行前向传播</button></div>
+          <p class="hint">当前模型接收 3 个特征，使用 <code>torch.float32</code>，位于 <code>cpu</code>。浏览器模拟 dtype 与 device 检查，并用 JavaScript 算出前向数值。</p>
+          <fieldset class="activation-result"><legend>输入特征</legend><div id="checkpoint-features" class="score-fields network-feature-fields"></div></fieldset>
+          <div class="network-code-styles activation-result">
+            <div class="select-field"><label for="checkpoint-input-size">输入特征数量</label><div class="select-wrap"><select id="checkpoint-input-size"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></div></div>
+            <div class="select-field"><label for="checkpoint-dtype">输入 dtype</label><div class="select-wrap"><select id="checkpoint-dtype"><option>torch.float32</option><option>torch.float64</option></select></div></div>
+            <div class="select-field"><label for="checkpoint-device">输入 device</label><div class="select-wrap"><select id="checkpoint-device"><option>cpu</option><option>cuda:0</option></select></div></div>
+          </div>
+          <ul class="checkpoint-errors" id="checkpoint-input-errors" aria-live="polite"></ul>
+          <button class="button activation-result" id="checkpoint-repair" type="button" disabled>一键修复输入</button>
+          <p class="hint activation-result" id="checkpoint-forward-status" role="status"></p>
+        </section>
+      </div>
+
+      <section class="panel activation-result" aria-labelledby="checkpoint-comparison-title">
+        <div class="panel-heading"><h3 id="checkpoint-comparison-title">同一输入下的前向输出与参数</h3><a href="#network-parameters">参数查看器</a></div>
+        <p class="hint">每行都用当前输入重新计算。差值取两类概率与存档概率的最大绝对差 <code>maxₖ |pₖ − p存档,ₖ|</code>。</p>
+        <div class="activation-table-wrap" tabindex="0" aria-label="存档模型、加载前模型与当前模型预测">
+          <table class="activation-table"><thead><tr><th scope="col">模型状态</th><th scope="col">类别 0</th><th scope="col">类别 1</th><th scope="col">预测类别</th><th scope="col">与存档的最大绝对差</th></tr></thead><tbody id="checkpoint-predictions"></tbody></table>
+        </div>
+        <div class="select-field activation-result"><label for="checkpoint-tensor">查看参数张量</label><div class="select-wrap"><select id="checkpoint-tensor"></select></div></div>
+        <div class="checkpoint-tensors activation-result">
+          <div><h4>存档参数</h4><pre class="forward-code" tabindex="0" aria-label="存档参数" id="checkpoint-saved-tensor"></pre></div>
+          <div><h4>最近一次成功加载前</h4><pre class="forward-code" tabindex="0" aria-label="加载前参数" id="checkpoint-before-tensor"></pre></div>
+          <div><h4>当前参数</h4><pre class="forward-code" tabindex="0" aria-label="当前参数" id="checkpoint-live-tensor"></pre></div>
+        </div>
+      </section>
+
+      <section class="panel activation-result" aria-labelledby="checkpoint-flow-title">
+        <div class="panel-heading"><h3 id="checkpoint-flow-title">状态字典与序列化</h3></div>
+        <ul class="checkpoint-flows">
+          <li><code>model</code> → <code>state_dict()</code> → <code>torch.save()</code> → <code>model.pt</code></li>
+          <li><code>model.pt</code> → <code>torch.load()</code> → <code>state_dict</code> → <code>model.load_state_dict()</code></li>
+        </ul>
+        <p class="hint activation-result">模型结构定义模块和执行顺序。状态字典以名称映射参数和持久化缓冲区，本例无额外缓冲区。<code>state_dict()</code> 的张量默认与模型共享底层存储。<code>torch.save</code> 将调用时的字典内容序列化为 <code>model.pt</code>，读取后再把参数装入重建的模型。</p>
+        <p class="hint activation-result">页面把参数复制为内存中的 JSON 存档，刷新会清空。下方 JSON 只用于教学，Python 脚本才会生成 PyTorch 文件。<a href="https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html">PyTorch 保存与加载教程</a></p>
+        <details class="activation-result"><summary>查看模拟状态字典 JSON</summary><pre class="forward-code checkpoint-code" tabindex="0" aria-label="模拟存档 JSON"><code id="checkpoint-json"></code></pre></details>
+      </section>
+
+      <section class="panel activation-result" aria-labelledby="checkpoint-code-title">
+        <div class="panel-heading"><h3 id="checkpoint-code-title">完整 PyTorch 示例</h3><button class="button" id="checkpoint-copy" type="button">复制当前文件</button></div>
+        <p class="hint">将三份代码保存到同一目录，依次运行 <code>python save_model.py</code> 和 <code>python predict.py</code>。示例固定使用课程默认结构和单个输入向量，演示随机模型从保存到恢复的完整流程。</p>
+        <div class="select-field activation-result"><label for="checkpoint-file">查看代码文件</label><div class="select-wrap"><select id="checkpoint-file"><option>model.py</option><option>save_model.py</option><option>predict.py</option></select></div></div>
+        <p class="hint" id="checkpoint-copy-status" role="status"></p>
+        <pre class="forward-code checkpoint-code" tabindex="0" aria-label="当前 Python 文件"><code id="checkpoint-code"></code></pre>
       </section>
     </section>
 

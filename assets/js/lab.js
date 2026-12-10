@@ -103,5 +103,23 @@
     update();
   }
 
-  window.Lab = { format, factor, addBias, dot, bindControls, shapeTuple, renderTensorShape, linearLayout };
+  async function copyCode(code) {
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      return true;
+    } catch {
+      // 本地文件或受限浏览器可以使用选区复制作为后备。
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch { /* 保留选区供手动复制。 */ }
+      if (copied) selection.removeAllRanges();
+      return copied;
+    }
+  }
+
+  window.Lab = { format, factor, addBias, dot, bindControls, shapeTuple, renderTensorShape, linearLayout, copyCode };
 })();

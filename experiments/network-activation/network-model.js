@@ -32,6 +32,20 @@
     return { weight, bias };
   }
 
+  function linearStep(stage, layer, name, input, output) {
+    return {
+      stage, layer, name, type: 'linear', code: `nn.Linear(${input}, ${output})`, input, output,
+      parameters: Lab.linearLayout(input, output).parameters, ...linearParameters(layer, input, output),
+    };
+  }
+
+  function activationStep(stage, layer, name, width, activation) {
+    return {
+      stage, layer, name, type: 'activation', code: activation.code, activation,
+      input: width, output: width, parameters: activation.parameters ?? 0,
+    };
+  }
+
   function evaluate(steps, vectors) {
     let current = vectors;
     return steps.map((step) => {
@@ -164,5 +178,5 @@
     return { ...definition, suffix, buildMode };
   }
 
-  Lab.networkModel = { activationOptions, outputActivations, linearParameters, evaluate, moduleRegistration, registeredParameters, parameterCounts, pythonExample };
+  Lab.networkModel = { activationOptions, outputActivations, linearStep, activationStep, evaluate, moduleRegistration, registeredParameters, parameterCounts, pythonExample };
 })();

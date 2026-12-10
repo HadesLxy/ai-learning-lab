@@ -2,7 +2,7 @@
   'use strict';
 
   const { activations, softmax, bindControls, shapeTuple, format, linearLayout } = Lab;
-  const { activationOptions: hiddenActivations, outputActivations, linearParameters, evaluate, moduleRegistration, registeredParameters, parameterCounts, pythonExample } = Lab.networkModel;
+  const { activationOptions: hiddenActivations, outputActivations, linearStep, activationStep, evaluate, moduleRegistration, registeredParameters, parameterCounts, pythonExample } = Lab.networkModel;
   const byId = (id) => document.getElementById(id);
   const write = (id, value) => { byId(id).textContent = value; };
   const formatPercent = (value) => `${value > 0 && value < 0.000001 ? value.toExponential(3).replace('-', '−') : format(value)}%`;
@@ -207,19 +207,13 @@
     diagramLayers = [{ title: '输入', width: features, ink: 'blue' }];
 
     function addLinear(stage, layer, name, output) {
-      steps.push({
-        stage, layer, name, type: 'linear', code: `nn.Linear(${width}, ${output})`, input: width,
-        output, parameters: linearLayout(width, output).parameters, ...linearParameters(layer, width, output),
-      });
+      steps.push(linearStep(stage, layer, name, width, output));
       width = output;
     }
 
     function addActivation(stage, layer, name, activation) {
       if (!activation.code) return;
-      steps.push({
-        stage, layer, name, type: 'activation', code: activation.code, activation,
-        input: width, output: width, parameters: activation.parameters ?? 0,
-      });
+      steps.push(activationStep(stage, layer, name, width, activation));
     }
 
     stages.forEach(({ group, name, input, select }, index) => {
@@ -310,7 +304,6 @@
       } else fragment.append(line);
     });
     codeView.replaceChildren(fragment);
-    return lines.join('\n');
   }
 
   function refreshExample(revealCode = false) {
@@ -319,7 +312,7 @@
     const example = pythonExample({ ...modelView, vectors, activationStyle: activationDefinition(), variableStyle: variableStyle.value, buildMode: buildMode.value });
     modelView.forwardLines = example.forwardLines;
     modelView.asModule = example.asModule;
-    modelView.source = renderCode(example);
+    renderCode(example);
     moduleRows.replaceChildren(...modelView.steps.map((step) => moduleRow(step, modelView.leading, example.asModule)));
     moduleChildren.replaceChildren(...modelView.steps.flatMap((step, index) => example.asModule(step) ? [moduleChild(step, index)] : []));
     activationStyle.disabled = variableStyle.disabled = buildMode.value !== 'custom';
@@ -419,21 +412,7 @@
   }
 
   async function copyCode() {
-    const source = modelView.source;
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(source);
-      copied = true;
-    } catch {
-      // 本地文件或受限浏览器可以使用选区复制作为后备。
-      const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(codeView);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      try { copied = document.execCommand('copy'); } catch { /* 保留选区供手动复制。 */ }
-      if (copied) selection.removeAllRanges();
-    }
+    const copied = await Lab.copyCode(codeView);
     write('network-copy-status', copied ? '已复制完整代码。' : '已选中代码，可按 Ctrl+C 或 ⌘+C 复制。');
   }
 

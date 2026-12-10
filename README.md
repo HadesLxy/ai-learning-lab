@@ -10,7 +10,7 @@ AI 交互式学习实验室，适合配合有道云笔记理解机器学习、�
 | [全连接层张量形状转换](./experiments/linear-shapes/index.html) | 调整输入形状、输出特征数和偏置开关，观察形状与参数量 |
 | [全连接层前向传播](./experiments/linear-matmul/index.html) | 编辑 `nn.Linear(2, 3)` 的输入、PyTorch 权重和偏置，逐项查看矩阵乘法，并切换单条、批量、三维张量 |
 | [激活函数](./experiments/activation-functions/index.html) | 对应深度学习笔记第 3.1～3.27 节。包含激活函数及导数、梯度连乘、Softmax、ReLU 变体、ELU、SiLU、GELU 和 Softplus 的交互对比及 PyTorch API |
-| [神经网络结构与激活函数选择](./experiments/network-activation/index.html) | 对应第 3.28～3.31 节、第 4.1～4.20 节及第 4.35～4.42 节。分步计算前向输出并查看参数层级和状态字典，还可在[顺序模型实验](./experiments/network-activation/index.html#network-sequential)比较自定义 `nn.Module`、`ModuleList` 与 `Sequential` |
+| [神经网络结构与激活函数选择](./experiments/network-activation/index.html) | 对应第 3.28～3.31 节、第 4.1～4.20 节及第 4.35～4.50 节。分步计算前向输出并查看状态字典，在[顺序模型实验](./experiments/network-activation/index.html#network-sequential)比较容器，在[模型保存与加载实验](./experiments/network-activation/index.html#network-checkpoint)验证参数恢复、兼容性和预测输入 |
 | [神经网络 Summary](./experiments/model-summary/index.html#model-summary) 与 [大模型权重显存估算](./experiments/model-summary/index.html#llm-memory) | 对应第 4.21～4.27 节。逐层统计模型参数，对照经典 `torchsummary` 和按数据类型估算的空间，并用 GB、GiB 比较大模型权重和容量 |
 
 ## 目录结构
