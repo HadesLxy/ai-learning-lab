@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { activations, softmax, bindControls, shapeTuple, format } = Lab;
+  const { activations, softmax, bindControls, shapeTuple, format, linearLayout } = Lab;
   const { activationOptions: hiddenActivations, outputActivations, linearParameters, evaluate, registeredParameters, parameterCounts, pythonExample } = Lab.networkModel;
   const byId = (id) => document.getElementById(id);
   const write = (id, value) => { byId(id).textContent = value; };
@@ -20,7 +20,6 @@
   const next = byId('network-next');
   const copyButton = byId('network-copy-code');
   const diagram = byId('network-diagram');
-  const context = diagram.getContext('2d');
 
   const taskMethods = { binary: 'Sigmoid', multiclass: 'Softmax', regression: '线性输出' };
   const editedInputs = new Map();
@@ -29,6 +28,7 @@
   let diagramLayers = [];
   let modelView;
   let selectedStep = 0;
+  const drawNetwork = Lab.drawNetwork(diagram, () => ({ layers: diagramLayers, active: modelView?.steps[selectedStep] }));
 
   function rangeField({ name, text, min, max, value, step = 1 }) {
     const field = document.createElement('div');
@@ -171,74 +171,6 @@
     return { task, width, method: taskMethods[task] };
   }
 
-  function drawNetwork() {
-    if (!context || !diagramLayers.length) return;
-    const width = diagram.clientWidth;
-    const height = diagram.clientHeight;
-    if (!width || !height) return;
-    const density = window.devicePixelRatio || 1;
-    const pixelWidth = Math.round(width * density);
-    const pixelHeight = Math.round(height * density);
-    if (diagram.width !== pixelWidth) diagram.width = pixelWidth;
-    if (diagram.height !== pixelHeight) diagram.height = pixelHeight;
-    context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
-    context.clearRect(0, 0, width, height);
-
-    const styles = getComputedStyle(diagram);
-    const color = (name) => styles.getPropertyValue(`--${name}`).trim();
-    const gap = (width - 92) / (diagramLayers.length - 1);
-    const center = (height + 2) / 2;
-    const columns = diagramLayers.map((layer, index) => ({
-      ...layer,
-      x: 46 + index * gap,
-      ys: Array.from({ length: layer.width }, (_, item) => center + (item - (layer.width - 1) / 2) * 25),
-    }));
-    const step = modelView.steps[selectedStep];
-
-    // 图中每根连线代表相邻两层之间的一个权重，所有连线先于节点绘制。
-    function drawConnections(active) {
-      context.strokeStyle = color(active ? 'accent' : 'muted');
-      context.lineWidth = active ? 1.5 : 1;
-      context.globalAlpha = active ? 0.64 : 0.29;
-      context.beginPath();
-      columns.forEach((right, index) => {
-        const highlighted = index === step.layer && step.type === 'linear';
-        if (index === 0 || highlighted !== active) return;
-        const left = columns[index - 1];
-        for (const y1 of left.ys) {
-          for (const y2 of right.ys) {
-            context.moveTo(left.x, y1);
-            context.lineTo(right.x, y2);
-          }
-        }
-      });
-      context.stroke();
-    }
-    drawConnections(false);
-    drawConnections(true);
-    context.globalAlpha = 1;
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    for (const [index, { x, ys, ink, title, width: units }] of columns.entries()) {
-      const active = index === step.layer;
-      context.fillStyle = color(active ? 'accent' : 'text');
-      context.font = '600 14px system-ui, sans-serif';
-      context.fillText(title, x, 21);
-      context.fillStyle = color(ink);
-      context.font = '13px ui-monospace, Consolas, monospace';
-      context.fillText(String(units), x, height - 18);
-      context.strokeStyle = color(ink);
-      context.lineWidth = active ? 2.6 : 1.5;
-      for (const y of ys) {
-        context.beginPath();
-        context.arc(x, y, 7.5, 0, Math.PI * 2);
-        context.fillStyle = color(`${ink}-soft`);
-        context.fill();
-        context.stroke();
-      }
-    }
-  }
-
   function moduleRow(step, leading, asModule) {
     const row = document.createElement('tr');
     const header = document.createElement('th');
@@ -273,7 +205,7 @@
     function addLinear(stage, layer, name, output) {
       steps.push({
         stage, layer, name, type: 'linear', code: `nn.Linear(${width}, ${output})`, input: width,
-        output, parameters: (width + 1) * output, ...linearParameters(layer, width, output),
+        output, parameters: linearLayout(width, output).parameters, ...linearParameters(layer, width, output),
       });
       width = output;
     }
@@ -585,10 +517,6 @@
     structureForm.dispatchEvent(new Event('input'));
   }
 
-  if (context) {
-    new ResizeObserver(drawNetwork).observe(diagram);
-    document.addEventListener('lab-theme-change', drawNetwork);
-  }
   previous.addEventListener('click', () => showStep(selectedStep - 1, true));
   next.addEventListener('click', () => showStep(selectedStep + 1, true));
   byId('network-restart').addEventListener('click', () => showStep(0, true));

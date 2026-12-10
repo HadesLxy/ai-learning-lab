@@ -365,6 +365,19 @@ button.network-node:hover { border-color: var(--violet); }
 .parameter-leaf[aria-pressed="true"], .parameter-key[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .parameter-output { max-height: 24rem; }
 
+/* 空间估算沿用报告表和读数卡，精度单选项保留原生键盘操作。 */
+.summary-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.summary-numbers { margin-top: 0; }
+.summary-dtype label { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding: .35rem .55rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface-raised); cursor: pointer; }
+.summary-dtype input { margin: 0; accent-color: var(--accent); }
+.summary-dtype label:has(input:checked) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.memory-summary tr:last-child { background: var(--accent-soft); color: var(--accent); }
+.llm-unit-input { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: end; gap: .5rem; }
+.llm-unit-input > label { display: grid; min-width: 0; gap: .35rem; }
+.llm-scale { display: block; min-width: 4.25rem; }
+.llm-scale .probability-fill { background: var(--accent); }
+#llm-memory .readouts dd { font-size: clamp(.9rem, 3.6vw, 1.16rem); }
+
 /* 思路图用分支线和连续节点显示各条设计线索。 */
 .roadmap-origin { position: relative; max-width: 48rem; margin: 1rem auto 0; }
 .roadmap-origin::after { position: absolute; inset: 100% auto auto 50%; height: 1.1rem; border-left: 1px solid var(--border); content: ""; }

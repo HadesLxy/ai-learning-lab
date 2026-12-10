@@ -79,6 +79,13 @@
     element.setAttribute('aria-label', `${label} ${dimensions.join('，')}`);
   }
 
+  function linearLayout(input, output, hasBias = true) {
+    // nn.Linear 按输出特征存储权重的每一行，偏置每个输出一个。
+    const weights = input * output;
+    const biases = hasBias ? output : 0;
+    return { weightShape: [output, input], biasShape: hasBias ? [output] : null, weights, biases, parameters: weights + biases };
+  }
+
   function bindControls(form, render) {
     function update() {
       for (const output of form.querySelectorAll('[data-value-for]')) {
@@ -96,5 +103,5 @@
     update();
   }
 
-  window.Lab = { format, factor, addBias, dot, bindControls, shapeTuple, renderTensorShape };
+  window.Lab = { format, factor, addBias, dot, bindControls, shapeTuple, renderTensorShape, linearLayout };
 })();

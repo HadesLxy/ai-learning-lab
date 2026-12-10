@@ -54,7 +54,7 @@
         <button type="button" data-category="agent" aria-pressed="false">Agent</button>
       </div>
 
-      <div class="category-heading"><h3 id="category-title">深度学习</h3><span id="category-count" role="status">4 个实验</span></div>
+      <div class="category-heading"><h3 id="category-title">深度学习</h3><span id="category-count" role="status">5 个实验</span></div>
       <div class="experiment-grid" id="experiment-grid">
         <a class="experiment-card" data-experiment="deep-learning" href="./experiments/artificial-neuron/index.html">
           <div class="card-visual preview-neuron" aria-hidden="true">
@@ -77,6 +77,14 @@
         <a class="experiment-card" data-experiment="deep-learning" href="./experiments/activation-functions/index.html">
           <div class="card-visual preview-activation" aria-hidden="true"><span>σ(x)</span><span>tanh(x)</span><span>max(0, x)</span></div>
           <div class="card-body"><h4>激活函数</h4><p>对比曲线、导数和 Softmax，观察激活函数如何用于神经网络与输出预测。</p><span class="card-action">打开实验</span></div>
+        </a>
+        <a class="experiment-card" data-experiment="deep-learning" href="./experiments/model-summary/index.html#model-summary">
+          <div class="card-visual preview-shapes" aria-hidden="true"><span class="preview-shape">3 → 4 → 4 → <b>2</b></span><span class="preview-shape">184 B</span></div>
+          <div class="card-body"><h4>神经网络 Summary</h4><p>对照逐层参数、张量形状和不同数据类型的空间估算。</p><span class="card-action">打开实验</span></div>
+        </a>
+        <a class="experiment-card" data-experiment="llm" href="./experiments/model-summary/index.html#llm-memory" hidden>
+          <div class="card-visual preview-activation" aria-hidden="true"><span>7B 参数</span><span>FP16</span><span>14 GB</span></div>
+          <div class="card-body"><h4>大模型权重显存估算</h4><p>比较不同参数规模、权重精度和显存容量，换算 GB 与 GiB。</p><span class="card-action">打开实验</span></div>
         </a>
       </div>
       <div id="empty-category" class="empty-state" hidden>这个分类暂未添加实验。</div>

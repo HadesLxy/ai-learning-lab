@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="分层查看全连接模型的参数和空间估算，并计算大语言模型在不同精度下的理论权重大小。">
+  <title>模型 Summary 与权重空间估算 · AI Learning Lab</title>
+  <script src="../../assets/js/lab.js"></script>
+  <link rel="stylesheet" href="../../assets/css/styles.css">
+  <script src="../../assets/js/diagrams.js" defer></script>
+  <script src="./summary-lab.js" defer></script>
+  <script src="./llm-storage.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">✳</span>AI Learning Lab</a>
+      <nav class="site-nav" aria-label="站点导航">
+        <a href="../../index.html#experiments">实验目录</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换为浅色主题"><span aria-hidden="true">☀</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell lab" id="main">
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="../../index.html#experiments">实验目录</a><span aria-hidden="true">/</span><span aria-current="page">模型大小与空间估算</span></nav>
+    <div class="lab-intro">
+      <h1>模型 Summary 与权重空间估算</h1>
+      <p class="definition">对应深度学习笔记第 4.21～4.27 节。先分层读懂全连接模型的参数与空间，再估算大语言模型的理论权重大小。</p>
+    </div>
+    <nav class="activation-index summary-index" aria-label="实验索引"><a href="#model-summary">神经网络 Summary</a><a href="#llm-memory">大模型权重显存估算</a></nav>
+    <noscript><p class="hint">启用 JavaScript 后可操作参数和查看实时估算。</p></noscript>
+
+    <section class="activation-section" id="model-summary" aria-labelledby="summary-title">
+      <div class="activation-heading"><h2 id="summary-title">神经网络 Summary 模拟器</h2><a href="#main">返回实验索引</a></div>
+      <p class="takeaway"><strong>改变层的宽度会改变参数量，增大批量只会增大输入和各层输出的空间估算。</strong></p>
+      <p class="definition">默认课程模型为 <code>3 → 4 → 4 → 2</code>，第一隐藏层用 Tanh，后续隐藏层用 ReLU，末尾用 Softmax。每个 Linear 在批量样本之间共享一套参数。</p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="summary-controls">
+          <div class="panel-heading"><h3>结构与数据类型</h3><button class="button" type="button" data-reset>恢复课程默认模型</button></div>
+          <div class="controls">
+            <div class="score-fields summary-numbers">
+              <label for="summary-input">输入特征数<input class="matrix-cell" type="number" id="summary-input" name="inputs" min="1" max="4096" step="1" value="3" required></label>
+              <label for="summary-output">输出特征数<input class="matrix-cell" type="number" id="summary-output" name="outputs" min="1" max="4096" step="1" value="2" required></label>
+              <label for="summary-batch">Batch size<input class="matrix-cell" type="number" id="summary-batch" name="batch" min="1" max="4096" step="1" value="10" required></label>
+              <label for="summary-depth">隐藏层数量<input class="matrix-cell" type="number" id="summary-depth" name="depth" min="0" max="4" step="1" value="2" required></label>
+            </div>
+            <fieldset id="summary-hidden-group"><legend>各隐藏层的神经元数</legend><div class="score-fields" id="summary-hidden-widths"></div></fieldset>
+            <label class="checkbox-field"><input type="checkbox" name="bias" id="summary-bias" checked>为 Linear 添加偏置</label>
+            <fieldset><legend>参数与张量类型</legend><div class="summary-dtype activation-presets">
+              <label><input type="radio" name="dtype" value="fp32" checked>FP32</label>
+              <label><input type="radio" name="dtype" value="fp64">FP64</label>
+              <label><input type="radio" name="dtype" value="fp16">FP16</label>
+              <label><input type="radio" name="dtype" value="bf16">BF16</label>
+            </div></fieldset>
+            <fieldset><legend>预设操作</legend><div class="activation-presets"><button class="button" type="button" id="summary-grow-batch">Batch size × 2</button><button class="button" type="button" id="summary-wide">隐藏层改为 400、1000</button></div></fieldset>
+            <p class="hint" id="summary-input-error" role="status" hidden>请输入控件范围内的整数。报告沿用该项上一次有效值。</p>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <figure class="panel">
+            <figcaption class="panel-heading"><h3>全连接结构</h3><code id="summary-network-shapes"></code></figcaption>
+            <div class="topology-scroller diagram-grid" tabindex="0" aria-label="网络结构，可横向滚动"><canvas class="topology-canvas" id="summary-diagram" role="img" aria-label="当前网络结构"></canvas></div>
+            <p class="hint activation-result">列底部的数字是实际宽度。宽层以若干代表节点和省略号显示，计算使用完整宽度。</p>
+          </figure>
+          <section class="panel" aria-labelledby="summary-report-title">
+            <div class="panel-heading"><h3 id="summary-report-title">分层报告</h3></div>
+            <dl class="readouts network-readouts" role="status"><div><dt>Total params</dt><dd id="summary-total-params"></dd></div><div><dt>Trainable params</dt><dd id="summary-trainable-params"></dd></div><div><dt>Non-trainable params</dt><dd id="summary-frozen-params"></dd></div></dl>
+            <div class="activation-table-wrap" tabindex="0" aria-label="模块形状和参数数量报告">
+              <table class="activation-table"><thead><tr><th scope="col">模块</th><th scope="col">输入</th><th scope="col">输出</th><th scope="col">权重形状</th><th scope="col">偏置形状</th><th scope="col">权重数</th><th scope="col">偏置数</th><th scope="col">参数数</th></tr></thead><tbody id="summary-layer-rows"></tbody></table>
+            </div>
+            <p class="formula activation-result" id="summary-parameter-formula"></p>
+            <p class="hint">本实验所有 Linear 参数均可训练。激活模块没有可学习参数。批量大小改变张量形状和空间估算，结构宽度与偏置设置决定参数量。</p>
+          </section>
+        </div>
+      </div>
+      <section class="panel activation-result" aria-labelledby="summary-memory-title">
+        <div class="panel-heading"><h3 id="summary-memory-title">两种空间估算</h3></div>
+        <div class="activation-table-wrap" tabindex="0" aria-label="同一模型在两种估算口径下的空间比较">
+          <table class="activation-table memory-summary"><thead><tr><th scope="col">项目</th><th scope="col">经典 torchsummary · 固定 4 字节</th><th scope="col" id="summary-dtype-heading"></th></tr></thead><tbody id="summary-memory-rows"></tbody></table>
+        </div>
+        <p class="formula activation-result" id="summary-memory-formula"></p>
+        <p class="hint">经典口径把输入、参数和各模块输出统一按 4 字节计，前后向项按各模块输出元素总数的两倍估算。原报告写作 MB，换算实际用 1 MiB = 1,048,576 字节。通用口径沿用这个简化模型，改用所选类型的字节数。</p>
+        <p class="hint activation-result">这是教学估算。真实运行峰值还受参数梯度、优化器状态、临时工作区、算子和内存分配策略等影响。</p>
+      </section>
+      <section class="panel activation-result" aria-labelledby="summary-code-title">
+        <div class="panel-heading"><h3 id="summary-code-title">对应的 PyTorch 示例</h3></div>
+        <p class="hint">执行示例可核对形状、参数个数和参数张量的实际字节数。代码末尾附有经典 torchsummary 调用。</p>
+        <pre class="forward-code network-code-scroll" tabindex="0" aria-labelledby="summary-code-title"><code id="summary-python"></code></pre>
+      </section>
+    </section>
+
+    <section class="activation-section" id="llm-memory" aria-labelledby="llm-memory-title">
+      <div class="activation-heading"><h2 id="llm-memory-title">大语言模型参数量与显存估算器</h2><a href="#main">返回实验索引</a></div>
+      <p class="takeaway"><strong>7B 指 70 亿个参数。乘上每个参数的字节数，才能得到理论权重空间。</strong></p>
+      <div class="lab-layout activation-layout">
+        <form class="panel" id="llm-controls">
+          <div class="panel-heading"><h3>参数规模与显存容量</h3><button class="button" type="button" data-reset>恢复默认值</button></div>
+          <div class="controls">
+            <div class="llm-unit-input">
+              <label for="llm-count">模型参数量<input class="matrix-cell" type="text" inputmode="decimal" id="llm-count" name="count" value="7"></label>
+              <div class="select-field"><label for="llm-count-unit">参数单位</label><div class="select-wrap"><select id="llm-count-unit" name="countUnit"><option value="raw">个参数</option><option value="b" selected>B · 10⁹</option><option value="t">T · 10¹²</option></select></div></div>
+            </div>
+            <p class="hint" id="llm-count-error" role="status" hidden>换算后的参数个数须为非负整数。结果沿用上一次有效输入。</p>
+            <fieldset><legend>模型规模预设</legend><div class="activation-presets" id="llm-count-presets"><button class="button" type="button" data-count="1">1B</button><button class="button" type="button" data-count="7">7B</button><button class="button" type="button" data-count="14">14B</button><button class="button" type="button" data-count="32">32B</button><button class="button" type="button" data-count="70">70B</button><button class="button" type="button" data-count="671">671B</button><button class="button" type="button" data-count="1" data-unit="t">1T</button></div></fieldset>
+            <div class="select-field"><label for="llm-precision">权重存储精度</label><div class="select-wrap"><select id="llm-precision" name="precision"><option value="fp32">FP32</option><option value="fp16" selected>FP16</option><option value="bf16">BF16</option><option value="int8">INT8（理想）</option><option value="int4">4-bit（理想）</option></select></div></div>
+            <div class="llm-unit-input">
+              <label for="llm-capacity">指定显存容量<input class="matrix-cell" type="text" inputmode="decimal" id="llm-capacity" name="capacity" value="24"></label>
+              <div class="select-field"><label for="llm-capacity-unit">容量单位</label><div class="select-wrap"><select id="llm-capacity-unit" name="capacityUnit"><option value="gb">GB</option><option value="gib">GiB</option></select></div></div>
+            </div>
+            <p class="hint" id="llm-capacity-error" role="status" hidden>请输入非负容量。比较沿用上一次有效输入。</p>
+            <fieldset><legend>显存容量预设</legend><div class="activation-presets" id="llm-capacity-presets"></div></fieldset>
+          </div>
+        </form>
+        <div class="lab-stack">
+          <section class="panel" aria-labelledby="llm-result-title">
+            <div class="panel-heading"><h3 id="llm-result-title">理论权重大小</h3><span class="hint" id="llm-selected-precision"></span></div>
+            <dl class="readouts" role="status">
+              <div><dt>参数个数</dt><dd id="llm-count-exact"></dd></div><div><dt>中文数量</dt><dd id="llm-count-chinese"></dd></div>
+              <div><dt>理论字节数</dt><dd id="llm-bytes"></dd></div><div><dt>GB（十进制）</dt><dd id="llm-gb"></dd></div>
+              <div><dt>GiB（二进制）</dt><dd id="llm-gib"></dd></div><div><dt>与指定容量的比较</dt><dd id="llm-fit"></dd></div>
+            </dl>
+            <p class="formula activation-result" id="llm-storage-formula"></p>
+            <p class="hint" id="llm-capacity-detail"></p>
+          </section>
+          <section class="panel" aria-labelledby="llm-compare-title">
+            <div class="panel-heading"><h3 id="llm-compare-title">不同精度的权重占用</h3></div>
+            <div class="activation-table-wrap" tabindex="0" aria-label="各精度理论权重占用对比">
+              <table class="activation-table"><thead><tr><th scope="col">精度</th><th scope="col">字节/参数</th><th scope="col">GB</th><th scope="col">GiB</th><th scope="col">相对 FP32</th></tr></thead><tbody id="llm-precision-rows"></tbody></table>
+            </div>
+            <p class="hint activation-result">1 GB = 10⁹ 字节，1 GiB = 2³⁰ 字节。INT8 与 4-bit 按理想位宽计算。容量比较仅针对权重。实际运行还需为 KV Cache、中间激活、量化元数据及其他开销留出空间，并满足硬件与推理配置要求。</p>
+          </section>
+          <section class="panel" aria-labelledby="llm-deepseek-title">
+            <div class="panel-heading"><h3 id="llm-deepseek-title">DeepSeek-V3 案例</h3></div>
+            <p class="definition">主模型总参数为 671B，每个 token 激活约 37B。估算整套主模型权重时用 671B；激活参数表示单个 token 参与计算的规模。</p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <nav class="cross-nav" aria-label="相关实验"><a class="button" href="../network-activation/index.html">自定义神经网络与参数查看器</a><a class="button" href="../linear-shapes/index.html">全连接层张量形状转换</a></nav>
+  </main>
+  <footer class="site-footer"><div class="shell footer-inner"><span>AI Learning Lab</span><a href="#main">返回顶部</a></div></footer>
+</body>
+</html>
